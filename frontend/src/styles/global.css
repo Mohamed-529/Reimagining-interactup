@@ -1654,3 +1654,141 @@ h2[id] {
   align-items: center;
   gap: var(--space-2);
 }
+
+/* Anti-Slop Registry UI Upgrades: SpotlightCard, BorderBeam & Recharts SSE Telemetry */
+.blackbox-frame,
+.passport-3d-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.border-beam-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 1;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  overflow: hidden;
+}
+
+.border-beam-spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 220%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 290deg,
+    rgba(245, 158, 11, 0.85) 330deg,
+    rgba(56, 189, 248, 0.85) 355deg,
+    transparent 360deg
+  );
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: border-beam-spin 7.5s linear infinite;
+  will-change: transform;
+}
+
+@keyframes border-beam-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+  --spotlight-x: 50%;
+  --spotlight-y: 50%;
+  --spotlight-color: rgba(245, 158, 11, 0.14);
+}
+
+.spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    420px circle at var(--spotlight-x) var(--spotlight-y),
+    var(--spotlight-color),
+    transparent 68%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+  z-index: 0;
+}
+
+.spotlight-card:hover::before,
+.spotlight-card:focus-within::before {
+  opacity: 1;
+}
+
+.spotlight-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.spotlight-card-static::before {
+  display: none;
+}
+
+.sse-chart-card {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.sse-chart-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sse-chart-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.legend-wpm {
+  background: var(--accent-signal);
+}
+
+.legend-clarity {
+  background: var(--accent-verified);
+  margin-left: 0.4rem;
+}
+
+.sse-chart-canvas {
+  width: 100%;
+  min-height: 152px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .border-beam-spinner {
+    animation: none !important;
+  }
+}

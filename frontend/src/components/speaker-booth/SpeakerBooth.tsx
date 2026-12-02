@@ -11,6 +11,7 @@ import type {
   SpeakerBoothStreamEvent,
   VerifiedPassportSnapshot,
 } from '../../types/passport';
+import { SseTelemetryChart } from './SseTelemetryChart';
 
 interface SpeechRecognitionAlternativeLike {
   readonly transcript: string;
@@ -518,6 +519,11 @@ export function SpeakerBooth({
               </span>
             </div>
           </div>
+
+          <SseTelemetryChart
+            events={streamEvents}
+            reducedMotion={motionBudget.reducedMotion}
+          />
 
           <div className="booth-fillers-box">
             <span className="metric-label">DETECTED FILLER WORDS</span>

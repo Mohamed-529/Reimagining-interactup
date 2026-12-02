@@ -19,6 +19,7 @@ import {
 } from '../../data/circles';
 import type { MotionBudgetState } from '../../hooks/useBatteryAdaptiveMotion';
 import type { AudienceId, CircleId } from '../../types/passport';
+import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface OrbitalCircleGraphProps {
   readonly activeAudience: AudienceId;
@@ -495,13 +496,15 @@ export function OrbitalCircleGraph({
           </div>
         </div>
 
-        {/* Live Circle Detail & Quick-Join HUD Card */}
-        <article
+        {/* Live Circle Detail & Quick-Join HUD Card (React Bits Spotlight surface) */}
+        <SpotlightCard
           id="circle-detail-hud"
           role="tabpanel"
-          aria-labelledby={`circle-tab-${selectedCircle.id}`}
+          ariaLabelledBy={`circle-tab-${selectedCircle.id}`}
           className="circle-hud-card"
-          data-testid="circle-detail-hud"
+          spotlightColor={`${selectedCircle.accentHex}26`}
+          disabled={motionBudget.reducedMotion}
+          testId="circle-detail-hud"
         >
           <div className="circle-hud-top">
             <span className="badge badge-cyan">{selectedCircle.durationLabel.toUpperCase()}</span>
@@ -540,7 +543,7 @@ export function OrbitalCircleGraph({
               {String(joinedCircles.length)} / 5 Circles Joined
             </span>
           </div>
-        </article>
+        </SpotlightCard>
       </div>
     </section>
   );

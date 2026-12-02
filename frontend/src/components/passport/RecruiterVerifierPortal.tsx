@@ -14,6 +14,9 @@ import type {
   PassportVerifyResponse,
   VerifiedPassportSnapshot,
 } from '../../types/passport';
+import { BorderBeam } from '../ui/BorderBeam';
+import { DecryptedText } from '../ui/DecryptedText';
+import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface RecruiterVerifierPortalProps {
   readonly studentId: string;
@@ -270,6 +273,7 @@ export function RecruiterVerifierPortal({
                 ? {}
                 : { style: { rotateX: springRotateX, rotateY: springRotateY } })}
             >
+              <BorderBeam active={!reducedMotion} />
               <div className="passport-3d-header">
                 <div>
                   <span className="metric-label">INTERACTUP CAREER VAULT // HOLDER</span>
@@ -428,9 +432,13 @@ export function RecruiterVerifierPortal({
             </p>
           )}
 
-          {/* Verified Public Claims + Cryptographic Redaction Shields */}
+          {/* Verified Public Claims + Cryptographic Redaction Shields (Spotlight + DecryptedText) */}
           <div className="recruiter-claims-stack">
-            <div className="claim-card">
+            <SpotlightCard
+              className="claim-card"
+              spotlightColor="rgba(52, 211, 153, 0.14)"
+              disabled={reducedMotion}
+            >
               <div className="claim-card-header">
                 <h4 className="claim-sub-title">Recruiter-Visible Claims</h4>
                 <span className="badge badge-verified" data-testid="recruiter-status-pill">
@@ -440,15 +448,23 @@ export function RecruiterVerifierPortal({
               <ul className="claim-list">
                 <li className="claim-row">
                   <span className="claim-key">fluency_tier</span>
-                  <span className="claim-val-public" data-testid="passport-fluency-claim">
-                    {displayFluency}
-                  </span>
+                  <DecryptedText
+                    text={displayFluency}
+                    triggerKey={`${displayFluency}-${String(activeVerified !== null)}`}
+                    reducedMotion={reducedMotion}
+                    className="claim-val-public"
+                    testId="passport-fluency-claim"
+                  />
                 </li>
                 <li className="claim-row">
                   <span className="claim-key">streak_count</span>
-                  <span className="claim-val-public" data-testid="passport-streak-claim">
-                    {displayStreak} days
-                  </span>
+                  <DecryptedText
+                    text={`${displayStreak} days`}
+                    triggerKey={`${displayStreak}-${String(activeVerified !== null)}`}
+                    reducedMotion={reducedMotion}
+                    className="claim-val-public"
+                    testId="passport-streak-claim"
+                  />
                 </li>
                 <li className="claim-row">
                   <span className="claim-key">appreciation_points</span>
@@ -461,9 +477,13 @@ export function RecruiterVerifierPortal({
                   </span>
                 </li>
               </ul>
-            </div>
+            </SpotlightCard>
 
-            <div className="claim-card">
+            <SpotlightCard
+              className="claim-card"
+              spotlightColor="rgba(251, 113, 133, 0.14)"
+              disabled={reducedMotion}
+            >
               <div className="claim-card-header">
                 <h4 className="claim-sub-title">Cryptographically Hidden (_sd digest)</h4>
                 <span className="badge badge-redacted">ZERO LEAKAGE</span>
@@ -488,7 +508,7 @@ export function RecruiterVerifierPortal({
                   </span>
                 </li>
               </ul>
-            </div>
+            </SpotlightCard>
           </div>
 
           {activeVerified !== null && (

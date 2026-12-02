@@ -2,6 +2,7 @@ import { type KeyboardEvent, type ReactNode, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AUDIENCE_ORDER, AUDIENCE_PROFILES } from '../../data/audiences';
 import type { AudienceId } from '../../types/passport';
+import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface AudienceMorphShellProps {
   readonly activeAudience: AudienceId;
@@ -140,7 +141,12 @@ export function AudienceMorphShell({
             </div>
           </div>
 
-          <article className="morph-module-card" aria-label={activeProfile.featuredModule.title}>
+          <SpotlightCard
+            className="morph-module-card"
+            spotlightColor={`${activeProfile.accentHex}26`}
+            disabled={reducedMotion}
+            ariaLabel={activeProfile.featuredModule.title}
+          >
             <span className="morph-module-badge">{activeProfile.featuredModule.badge}</span>
             <h3 className="morph-module-title">{activeProfile.featuredModule.title}</h3>
             <p className="morph-module-summary">{activeProfile.featuredModule.summary}</p>
@@ -154,7 +160,7 @@ export function AudienceMorphShell({
                 {activeProfile.featuredModule.ctaLabel}
               </a>
             </div>
-          </article>
+          </SpotlightCard>
         </motion.div>
       </AnimatePresence>
     </section>

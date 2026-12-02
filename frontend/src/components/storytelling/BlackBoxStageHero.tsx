@@ -3,6 +3,7 @@ import { motion, useScroll, useTransform } from 'framer-motion';
 import { AUDIENCE_PROFILES } from '../../data/audiences';
 import type { MotionBudgetState } from '../../hooks/useBatteryAdaptiveMotion';
 import type { AudienceId } from '../../types/passport';
+import { BorderBeam } from '../ui/BorderBeam';
 
 interface BlackBoxStageHeroProps {
   readonly activeAudience: AudienceId;
@@ -159,6 +160,7 @@ export function BlackBoxStageHero({
         data-testid="blackbox-stage-frame"
         {...(allowMotion ? { style: { scale: stageScale, opacity: stageOpacity } } : {})}
       >
+        <BorderBeam active={allowMotion} />
         <div className="blackbox-topbar">
           <span className="eyebrow blackbox-eyebrow">
             INTERACTUP BLACK-BOX STAGE &bull; {profile.signalMetric}

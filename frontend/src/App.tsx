@@ -7,6 +7,7 @@ import { AudienceMorphShell } from './components/storytelling/AudienceMorphShell
 import { BlackBoxStageHero } from './components/storytelling/BlackBoxStageHero';
 import { SplitScrollStory } from './components/storytelling/SplitScrollStory';
 import { useBatteryAdaptiveMotion } from './hooks/useBatteryAdaptiveMotion';
+import { useLenisSmoothScroll } from './hooks/useLenisSmoothScroll';
 import {
   fetchStudentState,
   recordStreakOutcome,
@@ -45,6 +46,7 @@ export function App(): ReactNode {
   const mutationQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const motionBudget = useBatteryAdaptiveMotion();
+  useLenisSmoothScroll(motionBudget.shouldAnimate3D);
 
   const enqueueMutation = (task: () => Promise<void>): void => {
     mutationQueueRef.current = mutationQueueRef.current.then(task, task);
