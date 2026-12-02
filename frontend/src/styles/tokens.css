@@ -1,0 +1,95 @@
+/*
+ * InteractUp Nexus 3D — Anti-Slop Design Token System
+ * Typography: Syne (Display) + Plus Jakarta Sans (UI) + JetBrains Mono (Diagnostics)
+ * Contrast: WCAG AA/AAA calibrated obsidian surfaces with high-signal accents
+ * Motion: 30% Motion Rule (GPU-composited transform/opacity only) + prefers-reduced-motion
+ */
+
+:root {
+  /* Palette — Obsidian Architectural Surfaces */
+  --bg-void: #080a0e;
+  --bg-surface: #10141c;
+  --bg-elevated: #171d28;
+  --bg-inset: #0b0e14;
+
+  /* Borders */
+  --border-subtle: #252f40;
+  --border-strong: #3c4b66;
+  --border-accent: rgba(245, 158, 11, 0.45);
+
+  /* Text Hierarchy (Calibrated >= 6.4:1 on --bg-surface) */
+  --text-primary: #f4f6fa;
+  --text-secondary: #b7c3d6;
+  --text-muted: #93a2b8;
+  --text-on-accent: #080a0e;
+
+  /* High-Signal Semantic Accents */
+  --accent-signal: #f59e0b;
+  --accent-signal-hover: #fbbf24;
+  --accent-verified: #34d399;
+  --accent-verified-bg: rgba(52, 211, 153, 0.12);
+  --accent-cyan: #38bdf8;
+  --accent-cyan-bg: rgba(56, 189, 248, 0.12);
+  --accent-redacted: #fb7185;
+  --accent-redacted-bg: rgba(251, 113, 133, 0.12);
+
+  /* Typography */
+  --font-display: 'Syne', 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  /* Type Scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: clamp(2.1rem, 4.2vw, 3.4rem);
+
+  /* Spacing Scale (8px baseline) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 9999px;
+
+  /* Layout */
+  --container-max: 1200px;
+  --nav-height: 4.75rem;
+
+  /* 30% Motion Budget Tokens (GPU-composited properties only: transform, opacity) */
+  --motion-duration-fast: 160ms;
+  --motion-duration-stage: 420ms;
+  --motion-ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-allow-ambient: 1;
+
+  /* Focus ring */
+  --focus-ring: 0 0 0 3px rgba(245, 158, 11, 0.75);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-fast: 0.01ms;
+    --motion-duration-stage: 0.01ms;
+    --motion-allow-ambient: 0;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

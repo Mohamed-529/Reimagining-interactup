@@ -1,0 +1,126 @@
+"""FastAPI application entry point with strict CORS, SlowAPI, Motor lifespan & log redaction."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI, Request, Response, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+
+from app.api.routes.health import router as health_router
+from app.api.routes.passport import router as passport_router
+from app.api.routes.speaker_booth import router as speaker_booth_router
+from app.api.routes.students import router as students_router
+from app.core.config import Settings, get_settings
+from app.core.security import install_privacy_log_filters, limiter
+from app.db.mongodb import mongo_manager
+
+logger = logging.getLogger("app.http")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Manage Motor async MongoDB connection lifecycle."""
+    settings = get_settings()
+    await mongo_manager.connect(
+        mongodb_uri=settings.mongodb_uri,
+        db_name=settings.mongodb_db_name,
+    )
+    try:
+        yield
+    finally:
+        await mongo_manager.disconnect()
+
+
+def _sanitize_validation_errors(raw_errors: tuple[Any, ...] | list[Any]) -> list[dict[str, Any]]:
+    """Strip raw input values and private_* field names from 422 validation responses."""
+    sanitized: list[dict[str, Any]] = []
+    for err in raw_errors:
+        loc_items = [
+            "[redacted]" if isinstance(part, str) and part.startswith("private_") else part
+            for part in err.get("loc", ())
+        ]
+        msg = str(err.get("msg", "Validation error"))
+        if "private_" in msg.lower():
+            msg = "Restricted or invalid claim parameter."
+        sanitized.append(
+            {
+                "type": err.get("type", "validation_error"),
+                "loc": loc_items,
+                "msg": msg,
+            }
+        )
+    return sanitized
+
+
+def create_app(settings_override: Settings | None = None) -> FastAPI:
+    """Create and configure the hardened FastAPI application."""
+    install_privacy_log_filters()
+    settings = settings_override or get_settings()
+
+    app = FastAPI(
+        title=settings.app_name,
+        version=settings.app_version,
+        lifespan=lifespan,
+        docs_url="/docs" if settings.environment != "production" else None,
+        redoc_url="/redoc" if settings.environment != "production" else None,
+    )
+
+    # SlowAPI rate-limiting state and middleware
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    app.add_middleware(SlowAPIMiddleware)
+
+    @app.exception_handler(RequestValidationError)
+    async def sanitized_validation_exception_handler(
+        request: Request,
+        exc: RequestValidationError,
+    ) -> JSONResponse:
+        safe_detail = _sanitize_validation_errors(exc.errors())
+        logger.warning(
+            "Validation rejected on %s %s (%d error(s))",
+            request.method,
+            request.url.path,
+            len(safe_detail),
+        )
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content={"detail": safe_detail},
+        )
+
+    # Strict CORS locked to configured origins (no wildcard '*')
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "Accept"],
+    )
+
+    @app.middleware("http")
+    async def attach_security_headers(request: Request, call_next: Any) -> Response:
+        response: Response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    api_prefix = "/api/v1"
+    app.include_router(health_router, prefix=api_prefix)
+    app.include_router(passport_router, prefix=api_prefix)
+    app.include_router(speaker_booth_router, prefix=api_prefix)
+    app.include_router(students_router, prefix=api_prefix)
+
+    return app
+
+
+app = create_app()

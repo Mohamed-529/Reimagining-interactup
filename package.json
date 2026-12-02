@@ -1,0 +1,13 @@
+{
+  "name": "interactup-nexus-3d",
+  "version": "0.1.0",
+  "private": true,
+  "description": "InteractUp Nexus 3D monorepo: spatial React Three Fiber frontend, hardened FastAPI + SD-JWT backend, and Playwright accessibility E2E suite.",
+  "scripts": {
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "lint:frontend": "npm --prefix frontend run lint",
+    "typecheck:frontend": "npm --prefix frontend run typecheck",
+    "test:e2e": "npm --prefix e2e run test"
+  }
+}
