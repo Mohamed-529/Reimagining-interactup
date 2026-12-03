@@ -51,16 +51,18 @@ export function AudienceMorphShell({
   return (
     <section
       id="audience-morph-section"
-      className="panel morph-shell"
+      className="editorial-section morph-shell"
       aria-labelledby="audience-morph-heading"
     >
       <div className="morph-header">
         <div>
+          <span className="section-kicker">Platform Perspectives</span>
           <h2 id="audience-morph-heading" className="section-title">
-            4-Audience Morphing Lens
+            Built for every role in the campus-to-career loop
           </h2>
           <p className="section-subtitle">
-            One verifiable communication architecture tuned for every stakeholder in the campus-to-career loop. Use mouse or arrow keys to switch perspectives.
+            Switch audiences to preview how students practice, colleges track cohorts, and hiring
+            teams verify communication signal.
           </p>
         </div>
 
@@ -130,11 +132,11 @@ export function AudienceMorphShell({
             <h3 className="morph-panel-title">{activeProfile.heroHeadline}</h3>
             <p className="morph-narrative-copy">{activeProfile.narrativeFocus}</p>
 
-            <div className="metric-strip" aria-label={`${activeProfile.label} impact metrics`}>
+            <div className="editorial-kpi-row" aria-label={`${activeProfile.label} impact metrics`}>
               {activeProfile.kpis.map((kpi) => (
-                <div key={kpi.label} className="metric-card">
-                  <span className="metric-label">{kpi.label}</span>
-                  <span className="metric-value">{kpi.value}</span>
+                <div key={kpi.label} className="editorial-kpi-item">
+                  <span className="editorial-kpi-value">{kpi.value}</span>
+                  <span className="editorial-kpi-label">{kpi.label}</span>
                   <p className="metric-detail">{kpi.detail}</p>
                 </div>
               ))}

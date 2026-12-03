@@ -20,6 +20,8 @@ import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface RecruiterVerifierPortalProps {
   readonly studentId: string;
+  readonly studentName: string;
+  readonly studentRole: string;
   readonly reducedMotion: boolean;
   readonly joinedCircles: readonly CircleId[];
   readonly externalPassport: VerifiedPassportSnapshot | null;
@@ -42,6 +44,8 @@ const LADDER_RUNGS: readonly { readonly days: number; readonly label: string }[]
 
 export function RecruiterVerifierPortal({
   studentId,
+  studentName,
+  studentRole,
   reducedMotion,
   joinedCircles,
   externalPassport,
@@ -155,7 +159,7 @@ export function RecruiterVerifierPortal({
       await mintCurrentCandidatePassport();
     } catch {
       setVerifyError(
-        'FastAPI backend is offline locally. Start uvicorn on :8000 to mint ES256 SD-JWT credentials.',
+        'Credential service is temporarily unavailable locally. Please retry in a moment.',
       );
     } finally {
       setBusyAction('none');
@@ -176,7 +180,7 @@ export function RecruiterVerifierPortal({
       setRecruiterResult(verified);
     } catch {
       setVerifyError(
-        'Could not mint or verify candidate SD-JWT token. Ensure FastAPI is running on :8000.',
+        'Could not issue or verify the candidate credential right now. Please try again.',
       );
     } finally {
       setBusyAction('none');
@@ -186,7 +190,7 @@ export function RecruiterVerifierPortal({
   const handleVerifyPastedToken = async (): Promise<void> => {
     const trimmed = tokenInput.trim();
     if (trimmed.length < 20) {
-      setVerifyError('Paste a valid compact SD-JWT presentation token (minimum 20 characters).');
+      setVerifyError('Paste a valid candidate Growth Passport token to verify.');
       return;
     }
     setBusyAction('verifying');
@@ -197,7 +201,7 @@ export function RecruiterVerifierPortal({
     } catch {
       setRecruiterResult(null);
       setVerifyError(
-        'Cryptographic verification failed (401): signature tampered, untrusted issuer, or private claim violation.',
+        'Verification failed (401): this credential was modified, expired, or failed signature verification.',
       );
     } finally {
       setBusyAction('none');
@@ -205,6 +209,8 @@ export function RecruiterVerifierPortal({
   };
 
   const verifiedClaims = recruiterResult?.disclosed_claims ?? externalPassport?.verified.disclosed_claims;
+  const displayHolderName = studentName.trim() || 'Ananya Kapoor';
+  const displayHolderRole = studentRole.trim() || 'Student Builder';
   const displayFluency =
     verifiedClaims !== undefined && typeof verifiedClaims['fluency_tier'] === 'string'
       ? verifiedClaims['fluency_tier']
@@ -226,21 +232,18 @@ export function RecruiterVerifierPortal({
   return (
     <section
       id="recruiter-portal-section"
-      className="panel portal-section"
+      className="editorial-section portal-section"
       aria-labelledby="passport-section-heading"
     >
       <div className="section-header">
         <div>
-          <span className="eyebrow">
-            3D GROWTH PASSPORT &amp; RECRUITER VERIFICATION PORTAL
-          </span>
+          <span className="section-kicker">Growth Passport &amp; Verification</span>
           <h2 id="passport-section-heading" className="section-title">
-            Sovereign SD-JWT Growth Passport &amp; Recruiter Verifier
+            Your Growth Passport &amp; Candidate Verification
           </h2>
           <p className="section-subtitle">
-            Simulate InteractUp&apos;s Pause-on-Loss Streak Ladder on the 3D-tilt passport card,
-            then test recruiter-side ES256 verification proving zero leakage of private demerit logs
-            or PII.
+            Build your Pause-on-Loss streak on your live credential card, then preview exactly what
+            hiring teams verify—with private practice logs kept completely sealed.
           </p>
         </div>
 
@@ -253,12 +256,12 @@ export function RecruiterVerifierPortal({
             void handleMintButtonClick();
           }}
         >
-          {busyAction === 'minting' ? 'Minting ES256 SD-JWT...' : 'Mint Live SD-JWT Passport'}
+          {busyAction === 'minting' ? 'Issuing Credential...' : 'Issue Verified Passport'}
         </button>
       </div>
 
       <div className="portal-grid">
-        {/* Left Column: 3D Pointer-Tilt Growth Passport Card + Pause-on-Loss Simulator */}
+        {/* Left Column: 3D Pointer-Tilt Growth Passport Card + Pause-on-Loss Streak Deck */}
         <div className="passport-left-stack">
           <div
             ref={cardRef}
@@ -276,53 +279,58 @@ export function RecruiterVerifierPortal({
               <BorderBeam active={!reducedMotion} />
               <div className="passport-3d-header">
                 <div>
-                  <span className="metric-label">INTERACTUP CAREER VAULT // HOLDER</span>
-                  <h3 className="passport-holder-name">Ananya K.</h3>
+                  <span className="metric-label">Growth Passport</span>
+                  <h3 className="passport-holder-name" data-testid="passport-holder-name">
+                    {displayHolderName}
+                  </h3>
+                  <p className="passport-holder-role" data-testid="passport-holder-role">
+                    {displayHolderRole}
+                  </p>
                 </div>
                 <span className="badge badge-verified" data-testid="passport-verified-badge">
                   {isVerified
                     ? externalPassport?.source === 'speaker-booth'
-                      ? 'ES256 · SPEAKER BOOTH MINTED'
-                      : 'ES256 VERIFIED'
-                    : 'READY TO MINT'}
+                      ? 'Verified · Speaking Badge'
+                      : 'Verified Credential'
+                    : 'Ready to Issue'}
                 </span>
               </div>
 
               <div className="passport-3d-stats">
                 <div className="passport-stat-cell">
-                  <span className="metric-label">FLUENCY TIER</span>
+                  <span className="metric-label">Speaking Tier</span>
                   <span className="passport-stat-val">{activeFluencyTier}</span>
                 </div>
                 <div className="passport-stat-cell">
-                  <span className="metric-label">STREAK LADDER</span>
+                  <span className="metric-label">Streak Ladder</span>
                   <span className="passport-stat-val" data-testid="streak-count-value">
                     {String(streakCount)} days
                   </span>
                 </div>
                 <div className="passport-stat-cell">
-                  <span className="metric-label">APPRECIATION</span>
+                  <span className="metric-label">Appreciation</span>
                   <span className="passport-stat-val">{String(appreciationPoints)} pts</span>
                 </div>
               </div>
 
               <div className="passport-3d-footer">
                 <span>
-                  3D TILT: {reducedMotion ? 'LOCKED (REDUCED MOTION)' : 'GPU PARALLAX ±8°'}
+                  {reducedMotion ? 'Static Credential Card' : 'Interactive Credential Card'}
                 </span>
-                <span>SIGNING: ECDSA P-256 (ES256)</span>
+                <span>Tamper-Proof Cryptographic Seal</span>
               </div>
             </motion.article>
           </div>
 
           {/* Stationary Pause-on-Loss Streak Simulator Deck */}
-          <div className="streak-sim-box" aria-label="Pause-on-Loss Streak Simulator">
+          <div className="streak-sim-box" aria-label="Pause-on-Loss Streak Controls">
             <div className="streak-sim-top">
-              <span className="metric-label">PAUSE-ON-LOSS STREAK SIMULATOR</span>
+              <span className="metric-label">Pause-on-Loss Streak Protection</span>
               <span
                 className={streakPaused ? 'badge badge-cyan' : 'badge badge-verified'}
                 data-testid="streak-status-badge"
               >
-                {streakPaused ? 'PAUSED · RUNG PROTECTED' : 'ACTIVE MOMENTUM'}
+                {streakPaused ? 'Paused · Rung Protected' : 'Active Momentum'}
               </span>
             </div>
 
@@ -361,7 +369,7 @@ export function RecruiterVerifierPortal({
                 onClick={() => {
                   onPauseOnLoss();
                   setStreakNote(
-                    `Pause-on-Loss triggered: your ${String(streakCount)}-day rung stays protected with zero reset penalty.`,
+                    `Pause-on-Loss active: your ${String(streakCount)}-day rung stays protected with zero reset penalty.`,
                   );
                 }}
               >
@@ -374,16 +382,16 @@ export function RecruiterVerifierPortal({
           </div>
         </div>
 
-        {/* Right Column: Company / Recruiter SD-JWT Verification Portal */}
+        {/* Right Column: Company / Recruiter Credential Verification */}
         <div className="recruiter-verifier-col">
           <div className="recruiter-header">
-            <h3 className="claim-card-title">Company / Recruiter Verification Portal</h3>
-            <span className="badge badge-cyan">POST /api/v1/passport/verify</span>
+            <h3 className="claim-card-title">Verify Candidate Credential</h3>
+            <span className="badge badge-cyan">Live Verification</span>
           </div>
 
           <div className="booth-transcript-field">
             <label htmlFor="recruiter-token-input" className="metric-label">
-              CANDIDATE SD-JWT PRESENTATION TOKEN
+              Candidate Verification Token
             </label>
             <textarea
               id="recruiter-token-input"
@@ -391,7 +399,7 @@ export function RecruiterVerifierPortal({
               className="booth-textarea recruiter-token-textarea"
               rows={3}
               value={tokenInput}
-              placeholder="Paste a candidate's SD-JWT presentation token (eyJ...~disclosure~), or click Load Candidate's Minted Token..."
+              placeholder="Paste a candidate's shared passport token, or load the live credential on the left..."
               onChange={(event) => {
                 setTokenInput(event.target.value);
               }}
@@ -409,8 +417,8 @@ export function RecruiterVerifierPortal({
               }}
             >
               {busyAction === 'verifying'
-                ? 'Verifying ES256 Signature...'
-                : "Load Candidate's Minted Token"}
+                ? 'Verifying Credential...'
+                : 'Load & Verify Candidate Passport'}
             </button>
 
             <button
@@ -432,7 +440,7 @@ export function RecruiterVerifierPortal({
             </p>
           )}
 
-          {/* Verified Public Claims + Cryptographic Redaction Shields (Spotlight + DecryptedText) */}
+          {/* Verified Public Highlights + Sealed Private Vault */}
           <div className="recruiter-claims-stack">
             <SpotlightCard
               className="claim-card"
@@ -440,14 +448,16 @@ export function RecruiterVerifierPortal({
               disabled={reducedMotion}
             >
               <div className="claim-card-header">
-                <h4 className="claim-sub-title">Recruiter-Visible Claims</h4>
+                <h4 className="claim-sub-title">
+                  Shared with Recruiters &middot; {displayHolderName}
+                </h4>
                 <span className="badge badge-verified" data-testid="recruiter-status-pill">
-                  {activeVerified !== null ? `${activeVerified.algorithm} VERIFIED` : 'PREVIEW'}
+                  {activeVerified !== null ? 'Verified Authentic' : 'Preview'}
                 </span>
               </div>
               <ul className="claim-list">
                 <li className="claim-row">
-                  <span className="claim-key">fluency_tier</span>
+                  <span className="claim-key">Speaking Fluency</span>
                   <DecryptedText
                     text={displayFluency}
                     triggerKey={`${displayFluency}-${String(activeVerified !== null)}`}
@@ -457,7 +467,7 @@ export function RecruiterVerifierPortal({
                   />
                 </li>
                 <li className="claim-row">
-                  <span className="claim-key">streak_count</span>
+                  <span className="claim-key">Verified Streak</span>
                   <DecryptedText
                     text={`${displayStreak} days`}
                     triggerKey={`${displayStreak}-${String(activeVerified !== null)}`}
@@ -467,11 +477,11 @@ export function RecruiterVerifierPortal({
                   />
                 </li>
                 <li className="claim-row">
-                  <span className="claim-key">appreciation_points</span>
+                  <span className="claim-key">Peer Appreciation</span>
                   <span className="claim-val-public">{displayPoints} pts</span>
                 </li>
                 <li className="claim-row">
-                  <span className="claim-key">circle_badges</span>
+                  <span className="claim-key">Earned Badges &amp; Circles</span>
                   <span className="claim-val-public" data-testid="passport-badges-claim">
                     {displayBadges.join(', ')}
                   </span>
@@ -485,27 +495,21 @@ export function RecruiterVerifierPortal({
               disabled={reducedMotion}
             >
               <div className="claim-card-header">
-                <h4 className="claim-sub-title">Cryptographically Hidden (_sd digest)</h4>
-                <span className="badge badge-redacted">ZERO LEAKAGE</span>
+                <h4 className="claim-sub-title">Private Practice Vault</h4>
+                <span className="badge badge-redacted">Never Shared</span>
               </div>
               <ul className="claim-list">
                 <li className="claim-row" data-testid="redacted-demerits-shield">
-                  <span className="claim-key">private_demerit_points</span>
-                  <span className="claim-val-hidden">
-                    [REDACTED BY SD-JWT SELECTIVE DISCLOSURE]
-                  </span>
+                  <span className="claim-key">Practice Demerits</span>
+                  <span className="claim-val-hidden">Hidden &middot; Never Shared</span>
                 </li>
                 <li className="claim-row">
-                  <span className="claim-key">private_demerit_notes</span>
-                  <span className="claim-val-hidden">
-                    [REDACTED BY SD-JWT SELECTIVE DISCLOSURE]
-                  </span>
+                  <span className="claim-key">Private Coach Notes</span>
+                  <span className="claim-val-hidden">Hidden &middot; Never Shared</span>
                 </li>
                 <li className="claim-row" data-testid="redacted-email-shield">
-                  <span className="claim-key">private_email</span>
-                  <span className="claim-val-hidden">
-                    [REDACTED BY SD-JWT SELECTIVE DISCLOSURE]
-                  </span>
+                  <span className="claim-key">Personal Email</span>
+                  <span className="claim-val-hidden">Hidden &middot; Never Shared</span>
                 </li>
               </ul>
             </SpotlightCard>
@@ -513,15 +517,17 @@ export function RecruiterVerifierPortal({
 
           {activeVerified !== null && (
             <div className="token-box" data-testid="verified-sd-jwt-output">
-              <strong>Verified Issuer:</strong> {activeVerified.issuer} &nbsp;|&nbsp;
-              <strong>Algorithm:</strong> {activeVerified.algorithm} &nbsp;|&nbsp;
-              <strong>Hidden SHA-256 Digests (incl. decoys):</strong>{' '}
-              {String(activeVerified.hidden_digest_count)}
+              <div className="verified-proof-summary">
+                <strong>Verified Credential</strong> &middot; Issued for{' '}
+                <strong>{displayHolderName}</strong> &middot;{' '}
+                {String(activeVerified.hidden_digest_count)} private vault items cryptographically
+                sealed
+              </div>
               {tokenInput.length > 0 && (
-                <>
-                  <br />
-                  <strong>Public Wire Token:</strong> {tokenInput}
-                </>
+                <details className="token-details">
+                  <summary>View shareable verification token</summary>
+                  <p className="token-raw-value">{tokenInput}</p>
+                </details>
               )}
             </div>
           )}

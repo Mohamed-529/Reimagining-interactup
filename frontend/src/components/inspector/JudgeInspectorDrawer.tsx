@@ -14,6 +14,8 @@ interface JudgeInspectorDrawerProps {
   readonly verifiedPassport: VerifiedPassportSnapshot | null;
   readonly streakCount: number;
   readonly joinedCircles: readonly CircleId[];
+  readonly studentId: string;
+  readonly studentName: string;
 }
 
 function decodeJwtPayloadPreview(compactSdJwt: string): Record<string, unknown> | null {
@@ -40,6 +42,8 @@ export function JudgeInspectorDrawer({
   verifiedPassport,
   streakCount,
   joinedCircles,
+  studentId,
+  studentName,
 }: JudgeInspectorDrawerProps): ReactNode {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [measuredFps, setMeasuredFps] = useState<number>(60);
@@ -154,15 +158,16 @@ export function JudgeInspectorDrawer({
   const storedPrivateRecord = useMemo(
     () => ({
       collection: 'growth_passports (MongoDB Motor)',
-      student_id: 'stu_ananya_2026',
+      student_id: studentId,
+      display_alias: studentName.trim() || 'Ananya Kapoor',
       fluency_tier:
         verifiedPassport?.verified.disclosed_claims['fluency_tier'] ?? 'Keynote',
       streak_count: streakCount,
       private_demerit_points: 7,
       private_demerit_notes: ['Confidential coaching note: missed Week 2 reflection'],
-      private_email: 'ananya.private.pii@campus.edu',
+      private_email: `${studentId}.private.pii@campus.edu`,
     }),
-    [verifiedPassport, streakCount],
+    [verifiedPassport, streakCount, studentId, studentName],
   );
 
   const handleClose = (): void => {
@@ -177,6 +182,7 @@ export function JudgeInspectorDrawer({
         type="button"
         className="judge-fab"
         data-testid="judge-inspector-trigger"
+        aria-label="Open engineering and privacy inspector"
         aria-expanded={isOpen}
         aria-controls="judge-inspector-drawer"
         onClick={() => {
@@ -184,10 +190,7 @@ export function JudgeInspectorDrawer({
         }}
       >
         <span className="judge-fab-dot" aria-hidden="true" />
-        <span>
-          Judge Inspector &middot;{' '}
-          {motionBudget.shouldAnimate3D ? `${String(measuredFps)}fps` : 'STATIC'} &middot; SD-JWT
-        </span>
+        <span>Inspector</span>
       </button>
 
       <AnimatePresence>
@@ -307,8 +310,8 @@ export function JudgeInspectorDrawer({
                       </span>
                     </li>
                     <li>
-                      <span className="badge badge-verified">12 / 12</span>
-                      <span>Pytest SD-JWT Privacy, Tamper &amp; &lt;250ms SSE Suite</span>
+                      <span className="badge badge-verified">19 / 19</span>
+                      <span>Pytest SD-JWT Privacy, Tamper, Persistence &amp; SSE Suite</span>
                     </li>
                     <li>
                       <span className="badge badge-verified">WCAG 2.1 AA</span>

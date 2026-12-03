@@ -36,6 +36,8 @@ function resolveActiveStudentId(): string {
 
 export function App(): ReactNode {
   const [activeStudentId] = useState<string>(() => resolveActiveStudentId());
+  const [studentName, setStudentName] = useState<string>('Ananya Kapoor');
+  const [studentRole, setStudentRole] = useState<string>('IIT Delhi · Computer Science');
   const [audienceId, setAudienceId] = useState<AudienceId>('students');
   const [joinedCircles, setJoinedCircles] = useState<readonly CircleId[]>(['fluency-debates']);
   const [streakCount, setStreakCount] = useState<number>(42);
@@ -144,31 +146,38 @@ export function App(): ReactNode {
             <span className="brand-cube" aria-hidden="true">
               IX
             </span>
-            <span className="brand-title">InteractUp Nexus 3D</span>
+            <span className="brand-title">InteractUp Nexus</span>
           </a>
 
           <nav className="header-nav" aria-label="Primary page sections">
             <a className="header-nav-link" href="#audience-morph-section">
-              Audiences
+              Overview
             </a>
             <a className="header-nav-link" href="#impact-story-section">
-              Impact Story
+              Journey
             </a>
             <a className="header-nav-link" href="#spatial-stage-section">
-              3D Circles
+              Circles
             </a>
             <a className="header-nav-link" href="#speaker-booth-section">
-              Speaker Booth
+              Speaking Studio
             </a>
-            <a className="header-nav-link" href="#passport-section-heading">
-              Recruiter Verifier
+            <a className="header-nav-link" href="#recruiter-portal-section">
+              Growth Passport
             </a>
           </nav>
         </div>
       </header>
 
       <main id="main-content" className="container main-content">
-        <BlackBoxStageHero activeAudience={audienceId} motionBudget={motionBudget} />
+        <BlackBoxStageHero
+          activeAudience={audienceId}
+          motionBudget={motionBudget}
+          studentName={studentName}
+          studentRole={studentRole}
+          onChangeStudentName={setStudentName}
+          onChangeStudentRole={setStudentRole}
+        />
 
         <AudienceMorphShell
           activeAudience={audienceId}
@@ -187,6 +196,7 @@ export function App(): ReactNode {
 
         <SpeakerBooth
           studentId={activeStudentId}
+          studentName={studentName}
           motionBudget={motionBudget}
           joinedCircles={joinedCircles}
           onPassportMinted={handlePassportUpdated}
@@ -194,6 +204,8 @@ export function App(): ReactNode {
 
         <RecruiterVerifierPortal
           studentId={activeStudentId}
+          studentName={studentName}
+          studentRole={studentRole}
           reducedMotion={motionBudget.reducedMotion}
           joinedCircles={joinedCircles}
           externalPassport={verifiedPassport}
@@ -210,8 +222,8 @@ export function App(): ReactNode {
 
       <footer className="site-footer">
         <div className="container footer-inner">
-          <span>INTERACTUP NEXUS 3D // ANTI-SLOP MONOREPO</span>
-          <span>TYPOGRAPHY: SYNE + PLUS JAKARTA SANS + JETBRAINS MONO</span>
+          <span>InteractUp Nexus &middot; Verified Youth Growth &amp; Opportunity Platform</span>
+          <span>Privacy-first credentials for students, campuses &amp; hiring teams</span>
         </div>
       </footer>
 
@@ -220,6 +232,8 @@ export function App(): ReactNode {
         verifiedPassport={verifiedPassport}
         streakCount={streakCount}
         joinedCircles={joinedCircles}
+        studentId={activeStudentId}
+        studentName={studentName}
       />
     </>
   );

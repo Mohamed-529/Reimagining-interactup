@@ -8,6 +8,10 @@ import { BorderBeam } from '../ui/BorderBeam';
 interface BlackBoxStageHeroProps {
   readonly activeAudience: AudienceId;
   readonly motionBudget: MotionBudgetState;
+  readonly studentName: string;
+  readonly studentRole: string;
+  readonly onChangeStudentName: (value: string) => void;
+  readonly onChangeStudentRole: (value: string) => void;
 }
 
 interface SpotlightCanvasProps {
@@ -30,59 +34,54 @@ function StageSpotlightCanvas({ accentHex, animate }: SpotlightCanvasProps): Rea
     }
 
     const width = 640;
-    const height = 188;
+    const height = 210;
     canvas.width = width;
     canvas.height = height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
     // Pre-allocate gradient once outside RAF to avoid per-frame GC churn
-    const cone = ctx.createRadialGradient(width * 0.5, -18, 12, width * 0.5, height * 0.55, 290);
-    cone.addColorStop(0, `${accentHex}38`);
-    cone.addColorStop(0.55, `${accentHex}12`);
+    const cone = ctx.createRadialGradient(width * 0.5, -10, 12, width * 0.5, height * 0.55, 310);
+    cone.addColorStop(0, `${accentHex}30`);
+    cone.addColorStop(0.55, `${accentHex}0d`);
     cone.addColorStop(1, 'rgba(9, 10, 15, 0)');
 
-    const barCount = 28;
+    const barCount = 32;
     let rafId = 0;
     let isVisible = true;
 
     const drawFrame = (timeMs: number): void => {
-      const t = timeMs * 0.0018;
+      const t = timeMs * 0.0017;
       ctx.clearRect(0, 0, width, height);
 
       ctx.fillStyle = cone;
       ctx.fillRect(0, 0, width, height);
 
-      ctx.strokeStyle = 'rgba(147, 162, 184, 0.24)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(28, height - 34);
-      ctx.lineTo(width - 28, height - 34);
+      ctx.moveTo(28, height - 32);
+      ctx.lineTo(width - 28, height - 32);
       ctx.stroke();
 
-      const usableWidth = width - 84;
+      const usableWidth = width - 76;
       const step = usableWidth / barCount;
-      const barWidth = Math.max(4, step * 0.52);
+      const barWidth = Math.max(4, step * 0.46);
 
       for (let i = 0; i < barCount; i += 1) {
         const normalized = i / (barCount - 1);
         const envelope = Math.sin(normalized * Math.PI);
         const harmonic =
-          0.5 +
-          0.32 * Math.sin(t * 2.1 + i * 0.48) +
-          0.18 * Math.cos(t * 3.4 - i * 0.72);
-        const amplitude = Math.max(0.14, envelope * harmonic);
-        const barHeight = 14 + amplitude * 92;
-        const x = 42 + i * step + (step - barWidth) * 0.5;
-        const y = height - 34 - barHeight;
+          0.48 +
+          0.32 * Math.sin(t * 2.0 + i * 0.44) +
+          0.2 * Math.cos(t * 3.1 - i * 0.68);
+        const amplitude = Math.max(0.12, envelope * harmonic);
+        const barHeight = 14 + amplitude * 112;
+        const x = 38 + i * step + (step - barWidth) * 0.5;
+        const y = height - 32 - barHeight;
 
-        ctx.fillStyle = i % 5 === 0 ? accentHex : 'rgba(244, 246, 250, 0.76)';
+        ctx.fillStyle = i % 5 === 0 ? accentHex : 'rgba(244, 246, 250, 0.72)';
         ctx.fillRect(x, y, barWidth, barHeight);
       }
-
-      ctx.fillStyle = 'rgba(183, 195, 214, 0.72)';
-      ctx.font = '11px "JetBrains Mono", monospace';
-      ctx.fillText('STAGE_MIC // 48KHZ', 28, 24);
-      ctx.fillText('SSE_TARGET < 300MS', width - 166, 24);
     };
 
     drawFrame(1250);
@@ -120,7 +119,7 @@ function StageSpotlightCanvas({ accentHex, animate }: SpotlightCanvasProps): Rea
       <canvas
         ref={canvasRef}
         className="blackbox-canvas"
-        aria-label="Procedural obsidian stage spotlight and live speech waveform preview"
+        aria-label="Live voice cadence and studio stage waveform preview"
         role="img"
       />
     </div>
@@ -130,6 +129,10 @@ function StageSpotlightCanvas({ accentHex, animate }: SpotlightCanvasProps): Rea
 export function BlackBoxStageHero({
   activeAudience,
   motionBudget,
+  studentName,
+  studentRole,
+  onChangeStudentName,
+  onChangeStudentRole,
 }: BlackBoxStageHeroProps): ReactNode {
   const containerRef = useRef<HTMLDivElement>(null);
   const profile = AUDIENCE_PROFILES[activeAudience];
@@ -139,9 +142,9 @@ export function BlackBoxStageHero({
     offset: ['start end', 'end start'],
   });
 
-  // Strictly GPU-composited properties only (scale & opacity — zero width/height thrashing)
-  const stageScale = useTransform(scrollYProgress, [0, 0.45, 1], [0.955, 1, 0.985]);
-  const stageOpacity = useTransform(scrollYProgress, [0, 0.25, 0.9, 1], [0.92, 1, 1, 0.94]);
+  // Strictly GPU-composited properties only (scale & opacity — zero layout thrashing)
+  const stageScale = useTransform(scrollYProgress, [0, 0.45, 1], [0.975, 1, 0.99]);
+  const stageOpacity = useTransform(scrollYProgress, [0, 0.25, 0.9, 1], [0.95, 1, 1, 0.96]);
 
   const allowMotion = motionBudget.shouldAnimate3D;
   const accentStyle = {
@@ -156,31 +159,21 @@ export function BlackBoxStageHero({
       style={accentStyle}
     >
       <motion.div
-        className="blackbox-frame"
+        className="editorial-hero-shell"
         data-testid="blackbox-stage-frame"
+        data-motion-mode={allowMotion ? 'active' : 'reduced'}
         {...(allowMotion ? { style: { scale: stageScale, opacity: stageOpacity } } : {})}
       >
-        <BorderBeam active={allowMotion} />
-        <div className="blackbox-topbar">
-          <span className="eyebrow blackbox-eyebrow">
-            INTERACTUP BLACK-BOX STAGE &bull; {profile.signalMetric}
-          </span>
-          <span className="badge badge-cyan" data-testid="motion-budget-badge">
-            30% MOTION RULE: {allowMotion ? 'ADAPTIVE 60FPS' : 'REDUCED'}
-          </span>
-        </div>
-
-        <div className="blackbox-body">
+        <div className="hero-editorial-grid">
           <div className="blackbox-copy">
-            <motion.p
-              key={`${profile.id}-eyebrow`}
-              className="blackbox-kicker"
-              initial={allowMotion ? { opacity: 0, y: 8 } : false}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: allowMotion ? 0.28 : 0, ease: [0.22, 1, 0.36, 1] }}
-            >
-              {profile.heroEyebrow}
-            </motion.p>
+            <div className="hero-eyebrow-row">
+              <span className="eyebrow blackbox-eyebrow">{profile.heroEyebrow}</span>
+              {!allowMotion && (
+                <span className="badge badge-cyan" data-testid="motion-budget-badge">
+                  Reduced Motion Active
+                </span>
+              )}
+            </div>
 
             <motion.h1
               key={`${profile.id}-headline`}
@@ -195,41 +188,88 @@ export function BlackBoxStageHero({
 
             <p className="hero-lead">{profile.heroLead}</p>
 
+            {/* Real Student Identity Onboarding Bar */}
+            <div
+              className="hero-identity-bar"
+              role="group"
+              aria-label="Personalize your workspace profile"
+            >
+              <div className="identity-field">
+                <label htmlFor="hero-student-name" className="identity-label">
+                  Your Name
+                </label>
+                <input
+                  id="hero-student-name"
+                  type="text"
+                  className="identity-input"
+                  data-testid="student-name-input"
+                  value={studentName}
+                  maxLength={48}
+                  placeholder="Enter your name"
+                  onChange={(event) => {
+                    onChangeStudentName(event.target.value);
+                  }}
+                />
+              </div>
+              <div className="identity-field">
+                <label htmlFor="hero-student-role" className="identity-label">
+                  College or Role
+                </label>
+                <input
+                  id="hero-student-role"
+                  type="text"
+                  className="identity-input"
+                  data-testid="student-role-input"
+                  value={studentRole}
+                  maxLength={64}
+                  placeholder="e.g. IIT Delhi · Student"
+                  onChange={(event) => {
+                    onChangeStudentRole(event.target.value);
+                  }}
+                />
+              </div>
+            </div>
+
             <div className="hero-actions">
               <a className="btn btn-primary" href={profile.featuredModule.ctaHref}>
                 {profile.featuredModule.ctaLabel}
               </a>
-              <a className="btn btn-secondary" href="#story-section-heading">
-                Read 4-Stage Impact Story
+              <a className="btn btn-secondary" href="#impact-story-section">
+                See How It Works
               </a>
             </div>
           </div>
 
           <div className="blackbox-visual">
+            <BorderBeam active={allowMotion} />
+            <div className="hero-stage-header">
+              <span className="hero-stage-title">{profile.signalMetric}</span>
+              <span className="badge badge-verified">Live Practice Ready</span>
+            </div>
             <StageSpotlightCanvas accentHex={profile.accentHex} animate={allowMotion} />
-            <div className="blackbox-telemetry-bar">
-              <span>FRAME: #090A0F OBSIDIAN GPU-COMPOSITED</span>
-              <span>MODE: {motionBudget.reason.toUpperCase()}</span>
+            <div className="hero-stage-caption">
+              <span>Private rehearsal · Instant pace &amp; clarity coaching</span>
+              <span>Active profile: {studentName.trim() || 'Guest Builder'}</span>
             </div>
           </div>
         </div>
 
-        <div className="blackbox-proof-row" aria-label="InteractUp platform proof metrics">
-          <div className="proof-pill">
+        <div className="editorial-proof-strip" aria-label="InteractUp platform impact">
+          <div className="editorial-proof-item">
             <span className="proof-num">5,000+</span>
-            <span className="proof-label">Active Builders</span>
+            <span className="proof-label">Active student builders</span>
           </div>
-          <div className="proof-pill">
+          <div className="editorial-proof-item">
             <span className="proof-num">400+</span>
-            <span className="proof-label">Business Cases</span>
+            <span className="proof-label">Live business &amp; pitch cases</span>
           </div>
-          <div className="proof-pill">
+          <div className="editorial-proof-item">
             <span className="proof-num">300+</span>
-            <span className="proof-label">Stage-Fear Breakthroughs</span>
+            <span className="proof-label">Stage-fear breakthroughs</span>
           </div>
-          <div className="proof-pill">
-            <span className="proof-num">RFC SD-JWT</span>
-            <span className="proof-label">Zero Demerit Leakage</span>
+          <div className="editorial-proof-item">
+            <span className="proof-num">100% Private</span>
+            <span className="proof-label">Practice logs never reach recruiters</span>
           </div>
         </div>
       </motion.div>

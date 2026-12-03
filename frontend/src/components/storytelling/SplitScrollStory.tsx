@@ -162,7 +162,7 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         role="img"
-        aria-label="30-second AI Speaker Booth frequency telemetry schematic"
+        aria-label="30-second Speaking Studio cadence and clarity preview"
       >
         <rect x="12" y="12" width="336" height="166" rx="10" fill="#090A0F" stroke="#252F40" />
         <line x1="28" y1="142" x2="332" y2="142" stroke="#3C4B66" strokeDasharray="4 4" />
@@ -172,14 +172,14 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
           const fill = index === 6 || index === 8 ? '#F59E0B' : '#38BDF8';
           return <rect key={index} x={x} y={y} width="12" height={barHeight} rx="3" fill={fill} />;
         })}
-        <text x="28" y="34" fill="#B7C3D6" fontFamily="JetBrains Mono, monospace" fontSize="11">
-          SSE_STREAM // 142 WPM
+        <text x="28" y="34" fill="#B7C3D6" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="11">
+          Live Cadence · 142 WPM
         </text>
-        <text x="234" y="34" fill="#34D399" fontFamily="JetBrains Mono, monospace" fontSize="11">
-          FILLERS: 0
+        <text x="242" y="34" fill="#34D399" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="11">
+          0 Filler Words
         </text>
-        <text x="28" y="164" fill="#93A2B8" fontFamily="JetBrains Mono, monospace" fontSize="10">
-          LATENCY: 184ms &bull; CONFIDENCE: 94/100
+        <text x="28" y="164" fill="#93A2B8" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+          Clarity Score: 96% · Confidence: 94/100
         </text>
       </svg>
     );
@@ -205,15 +205,15 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
         <circle cx="106" cy="116" r="6" fill="#38BDF8" />
         <circle cx="176" cy="86" r="6" fill="#38BDF8" />
         <circle cx="248" cy="56" r="9" fill="#090A0F" stroke="#34D399" strokeWidth="3" />
-        <rect x="184" y="114" width="144" height="44" rx="8" fill="#171D28" stroke="#34D399" />
-        <text x="196" y="133" fill="#34D399" fontFamily="JetBrains Mono, monospace" fontSize="10">
-          PAUSE-ON-LOSS ACTIVE
+        <rect x="176" y="114" width="152" height="44" rx="8" fill="#171D28" stroke="#34D399" />
+        <text x="190" y="133" fill="#34D399" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+          Pause-on-Loss Protected
         </text>
-        <text x="196" y="149" fill="#F4F6FA" fontFamily="JetBrains Mono, monospace" fontSize="11">
-          42-DAY RUNG HELD
+        <text x="190" y="149" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="11">
+          42-Day Rung Held
         </text>
-        <text x="28" y="36" fill="#B7C3D6" fontFamily="JetBrains Mono, monospace" fontSize="11">
-          STREAK_LADDER // NO ZERO-RESET
+        <text x="28" y="36" fill="#B7C3D6" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="11">
+          Streak Ladder · Zero-Reset Shield
         </text>
       </svg>
     );
@@ -227,7 +227,7 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         role="img"
-        aria-label="University Immersion orbital circles topology schematic"
+        aria-label="University Immersion peer circles network preview"
       >
         <rect x="12" y="12" width="336" height="166" rx="10" fill="#090A0F" stroke="#252F40" />
         <ellipse cx="180" cy="100" rx="122" ry="48" stroke="#3C4B66" strokeDasharray="4 4" />
@@ -238,17 +238,17 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
         <circle cx="88" cy="70" r="10" fill="#38BDF8" />
         <circle cx="274" cy="70" r="10" fill="#F59E0B" />
         <circle cx="180" cy="148" r="10" fill="#34D399" />
-        <text x="34" y="54" fill="#F4F6FA" fontFamily="JetBrains Mono, monospace" fontSize="10">
-          WELLNESS
+        <text x="42" y="54" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+          Wellness
         </text>
-        <text x="234" y="54" fill="#F4F6FA" fontFamily="JetBrains Mono, monospace" fontSize="10">
-          LAUNCHPAD
+        <text x="242" y="54" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+          Launchpad
         </text>
-        <text x="148" y="170" fill="#34D399" fontFamily="JetBrains Mono, monospace" fontSize="10">
-          FLUENCY
+        <text x="156" y="170" fill="#34D399" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+          Fluency
         </text>
-        <text x="28" y="32" fill="#B7C3D6" fontFamily="JetBrains Mono, monospace" fontSize="10">
-          DELHI UNIVERSITY IMMERSION // 400+ CASES
+        <text x="28" y="32" fill="#B7C3D6" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+          Delhi University Immersion · 400+ Cases
         </text>
       </svg>
     );
@@ -261,38 +261,38 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label="SD-JWT Career Vault selective disclosure cryptographic schematic"
+      aria-label="Growth Passport selective privacy comparison"
     >
       <rect x="12" y="12" width="336" height="166" rx="10" fill="#090A0F" stroke="#252F40" />
       <rect x="26" y="46" width="146" height="114" rx="8" fill="#10141C" stroke="#34D399" />
-      <text x="38" y="68" fill="#34D399" fontFamily="JetBrains Mono, monospace" fontSize="10">
-        PUBLIC DISCLOSED
+      <text x="38" y="68" fill="#34D399" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        Shared with Recruiters
       </text>
-      <text x="38" y="92" fill="#F4F6FA" fontFamily="JetBrains Mono, monospace" fontSize="10">
-        fluency: Keynote
+      <text x="38" y="92" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        Tier: Keynote
       </text>
-      <text x="38" y="114" fill="#F4F6FA" fontFamily="JetBrains Mono, monospace" fontSize="10">
-        streak: 42 days
+      <text x="38" y="114" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        Streak: 42 days
       </text>
-      <text x="38" y="136" fill="#F4F6FA" fontFamily="JetBrains Mono, monospace" fontSize="10">
-        points: 1,280
+      <text x="38" y="136" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        Appreciation: 1,280
       </text>
 
       <rect x="188" y="46" width="146" height="114" rx="8" fill="#10141C" stroke="#FB7185" />
-      <text x="200" y="68" fill="#FB7185" fontFamily="JetBrains Mono, monospace" fontSize="10">
-        SEALED _sd HASH
+      <text x="200" y="68" fill="#FB7185" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        Sealed Private Vault
       </text>
-      <text x="200" y="92" fill="#93A2B8" fontFamily="JetBrains Mono, monospace" fontSize="10">
-        demerits: [SHA256]
+      <text x="200" y="92" fill="#93A2B8" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        Demerits: Hidden
       </text>
-      <text x="200" y="114" fill="#93A2B8" fontFamily="JetBrains Mono, monospace" fontSize="10">
-        notes: [SHA256]
+      <text x="200" y="114" fill="#93A2B8" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        Coach Notes: Hidden
       </text>
-      <text x="200" y="136" fill="#93A2B8" fontFamily="JetBrains Mono, monospace" fontSize="10">
-        email: [SHA256]
+      <text x="200" y="136" fill="#93A2B8" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        Email: Hidden
       </text>
-      <text x="28" y="32" fill="#B7C3D6" fontFamily="JetBrains Mono, monospace" fontSize="10">
-        ES256 SD-JWT // RECRUITER VERIFIER READY
+      <text x="28" y="32" fill="#B7C3D6" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        Verified Growth Passport · Privacy Guaranteed
       </text>
     </svg>
   );
@@ -356,18 +356,18 @@ export function SplitScrollStory({ reducedMotion }: SplitScrollStoryProps): Reac
   return (
     <section
       id="impact-story-section"
-      className="panel story-section"
+      className="editorial-section editorial-band-subtle story-section"
       aria-labelledby="story-section-heading"
     >
       <div className="section-header">
         <div>
-          <span className="eyebrow">4-STAGE TRANSFORMATION JOURNEY</span>
+          <span className="section-kicker">How Students Grow</span>
           <h2 id="story-section-heading" className="section-title">
-            Stage Fear &rarr; Impromptu Fluency &rarr; Streak Mastery &rarr; Sovereign Career Vault
+            From Stage Fear to Verified Career Proof
           </h2>
           <p className="section-subtitle">
-            Scroll the transformation chapters on the left while the pinned stage frame transitions
-            across InteractUp&apos;s four interactive engineering artifacts.
+            Follow a builder&apos;s journey across four connected milestones—from first 30-second
+            rehearsal to private, recruiter-ready credentials.
           </p>
         </div>
       </div>
