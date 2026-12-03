@@ -1,13 +1,13 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { INTERACTUP_CIRCLES, SPEAKER_BOOTH_TOPICS } from '../../data/circles';
+import { SPEAKER_BOOTH_TOPICS } from '../../data/circles';
 import type { MotionBudgetState } from '../../hooks/useBatteryAdaptiveMotion';
 import {
+  ApiRequestError,
   mintSpeakerBoothBadge,
   streamSpeakerDiagnostics,
   verifyGrowthPassport,
 } from '../../lib/api';
 import type {
-  CircleId,
   SpeakerBoothStreamEvent,
   VerifiedPassportSnapshot,
 } from '../../types/passport';
@@ -43,10 +43,10 @@ interface WindowWithSpeechRecognition extends Window {
 }
 
 interface SpeakerBoothProps {
-  readonly studentId: string;
+  readonly isAuthenticated: boolean;
   readonly studentName: string;
   readonly motionBudget: MotionBudgetState;
-  readonly joinedCircles: readonly CircleId[];
+  readonly onSessionCompleted: () => Promise<void>;
   readonly onPassportMinted: (snapshot: VerifiedPassportSnapshot) => void;
 }
 
@@ -57,14 +57,14 @@ const STATUS_LABELS: Record<BoothStatus, string> = {
   recording: 'Listening to microphone',
   streaming: 'Analyzing speech',
   analyzed: 'Coaching ready',
-  error: 'Connection paused',
+  error: 'Action required',
 };
 
 export function SpeakerBooth({
-  studentId,
+  isAuthenticated,
   studentName,
   motionBudget,
-  joinedCircles,
+  onSessionCompleted,
   onPassportMinted,
 }: SpeakerBoothProps): ReactNode {
   const [topicIndex, setTopicIndex] = useState<number>(0);
@@ -72,10 +72,11 @@ export function SpeakerBooth({
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [status, setStatus] = useState<BoothStatus>('idle');
   const [statusNote, setStatusNote] = useState<string>(
-    'Pick a realistic speaking scenario, record live with your microphone, or try a guided practice run.',
+    'Sign in above, pick a speaking scenario, record live or try a guided practice run.',
   );
   const [streamEvents, setStreamEvents] = useState<readonly SpeakerBoothStreamEvent[]>([]);
   const [latestMetrics, setLatestMetrics] = useState<SpeakerBoothStreamEvent | null>(null);
+  const [lastSessionId, setLastSessionId] = useState<string | null>(null);
   const [mintingBadge, setMintingBadge] = useState<boolean>(false);
   const [mintedNotice, setMintedNotice] = useState<string | null>(null);
 
@@ -170,17 +171,33 @@ export function SpeakerBooth({
     };
   }, []);
 
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setLastSessionId(null);
+      setMintedNotice(null);
+    }
+  }, [isAuthenticated]);
+
   const runSseAnalysis = async (
     topicPrompt: string,
     pitchTranscript: string,
     durationSec: number,
   ): Promise<void> => {
+    if (!isAuthenticated) {
+      setStatus('error');
+      setStatusNote(
+        'Sign in or create a free student account at the top to record verified speaking sessions.',
+      );
+      return;
+    }
+
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     setStatus('streaming');
     setMintedNotice(null);
+    setLastSessionId(null);
     setStreamEvents([]);
     setStatusNote('Analyzing pacing, filler words, and clarity in real time...');
 
@@ -190,16 +207,12 @@ export function SpeakerBooth({
     });
     drawWaveformBars(simulatedBars, '#f59e0b');
 
-    const safeAlias = studentName.trim().length >= 2 ? studentName.trim() : 'Ananya Kapoor';
-
     try {
       const finalEvent = await streamSpeakerDiagnostics(
         {
           topic: topicPrompt,
           transcript: pitchTranscript,
           duration_seconds: Math.max(1.0, Number(durationSec.toFixed(1))),
-          student_id: studentId,
-          display_alias: safeAlias,
         },
         (event) => {
           setStreamEvents((prev) => [...prev, event]);
@@ -209,22 +222,34 @@ export function SpeakerBooth({
       );
 
       setLatestMetrics(finalEvent);
+      setLastSessionId(finalEvent.session_id ?? null);
       setStatus('analyzed');
       setStatusNote(
-        `Analysis complete in ${String(finalEvent.latency_ms)}ms · ${finalEvent.confidence_tier} delivery ready to save to your passport.`,
+        `Analysis complete in ${String(finalEvent.latency_ms)}ms · ${finalEvent.confidence_tier} delivery verified and saved to your session history.`,
       );
-    } catch {
+      await onSessionCompleted();
+    } catch (error) {
       if (controller.signal.aborted) {
         return;
       }
       setStatus('error');
-      setStatusNote(
-        'Live coaching service is temporarily offline. Start the local backend or try again shortly.',
-      );
+      if (error instanceof ApiRequestError && error.status === 401) {
+        setStatusNote('Your session expired. Sign in again above to continue practicing.');
+      } else {
+        setStatusNote(
+          'Live coaching service is temporarily offline. Please try again shortly.',
+        );
+      }
     }
   };
 
   const handleStartLiveMic = async (): Promise<void> => {
+    if (!isAuthenticated) {
+      setStatus('error');
+      setStatusNote('Sign in or create a student account above before recording a live session.');
+      return;
+    }
+
     if (status === 'recording') {
       stopAudioCapture();
       const spoken = transcript.trim();
@@ -234,7 +259,7 @@ export function SpeakerBooth({
       } else {
         setStatus('idle');
         setStatusNote(
-          'Recording stopped. Type or speak at least one sentence, or use Run Simulated Pitch Demo.',
+          'Recording stopped. Type or speak at least one sentence, or use Run Guided Practice Demo.',
         );
       }
       return;
@@ -252,7 +277,6 @@ export function SpeakerBooth({
       audioContextRef.current = context;
       analyserRef.current = analyser;
 
-      // Optional Web Speech API transcript capture
       const win = window as WindowWithSpeechRecognition;
       const SpeechCtor = win.SpeechRecognition ?? win.webkitSpeechRecognition;
       if (SpeechCtor !== undefined) {
@@ -307,7 +331,7 @@ export function SpeakerBooth({
     } catch {
       setStatus('error');
       setStatusNote(
-        'Microphone permission denied or hardware missing. Click Run Simulated Pitch Demo to test the full SSE flow.',
+        'Microphone permission denied or hardware missing. Click Run Guided Practice Demo to test the live flow.',
       );
     }
   };
@@ -341,34 +365,23 @@ export function SpeakerBooth({
   };
 
   const handleMintBadge = async (): Promise<void> => {
-    if (latestMetrics === null) {
+    if (!isAuthenticated || latestMetrics === null || lastSessionId === null) {
       return;
     }
     setMintingBadge(true);
     setMintedNotice(null);
 
-    const badgeNames = joinedCircles.map((circleId) => INTERACTUP_CIRCLES[circleId].badgeLabel);
-    const safeAlias = studentName.trim().length >= 2 ? studentName.trim() : 'Ananya Kapoor';
+    const safeAlias = studentName.trim().length >= 2 ? studentName.trim() : 'Student Builder';
     try {
-      const issued = await mintSpeakerBoothBadge({
-        student_id: studentId,
-        display_alias: safeAlias,
-        fluency_tier: latestMetrics.confidence_tier,
-        clarity_score: latestMetrics.clarity_score,
-        confidence_score: latestMetrics.confidence_score,
-        wpm: latestMetrics.wpm,
-        streak_count: 43,
-        appreciation_points: 1340,
-        circle_badges: badgeNames.length > 0 ? badgeNames : ['Fluency Debates'],
-      });
+      const issued = await mintSpeakerBoothBadge({ session_id: lastSessionId });
       const verified = await verifyGrowthPassport(issued.public_presentation_token);
       onPassportMinted({ issued, verified, source: 'speaker-booth' });
       setMintedNotice(
-        `Verified ${latestMetrics.confidence_tier} speaking badge saved directly to ${safeAlias}'s Growth Passport below.`,
+        `Verified ${issued.fluency_tier} speaking badge saved directly to ${safeAlias}'s Growth Passport below.`,
       );
     } catch {
       setMintedNotice(
-        'Could not save badge right now. Please make sure the coaching backend is reachable.',
+        'Could not save badge right now. Complete a verified speaking session and retry.',
       );
     } finally {
       setMintingBadge(false);
@@ -621,7 +634,7 @@ export function SpeakerBooth({
               type="button"
               className="btn btn-primary"
               data-testid="mint-badge-button"
-              disabled={latestMetrics === null || mintingBadge}
+              disabled={!isAuthenticated || lastSessionId === null || mintingBadge}
               onClick={() => {
                 void handleMintBadge();
               }}

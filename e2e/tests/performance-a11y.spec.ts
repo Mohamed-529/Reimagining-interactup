@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { registerStudentAccount } from './authHelper';
 
 interface FrameProfileResult {
   readonly frameCount: number;
@@ -15,7 +16,7 @@ interface ProfilerWindow extends Window {
   __longTasks?: { readonly startTime: number; readonly duration: number }[];
 }
 
-test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Persistence & Full WCAG Audit', () => {
+test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Session Persistence & WCAG Audit', () => {
   test('profiles real requestAnimationFrame timing and Long Tasks during scroll & 3D orbital interaction', async ({
     page,
   }) => {
@@ -39,7 +40,7 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Persistence & Full
       }
     });
 
-    await page.goto('/?student=stu_pw_fps');
+    await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.waitForLoadState('networkidle');
     await page.evaluate(async () => {
@@ -126,7 +127,7 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Persistence & Full
     expect(profile.longTasksOver50ms).toBe(0);
   });
 
-  test('verifies full persisted Student-to-Company journey across page reload with zero network demerit leakage', async ({
+  test('verifies full authenticated Student-to-Company journey across page reload with zero network demerit leakage', async ({
     page,
   }) => {
     const apiBodies: { readonly url: string; readonly status: number; readonly body: string }[] = [];
@@ -144,56 +145,63 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Persistence & Full
       }
     });
 
-    const studentId = `stu_persist_${String(Date.now())}`;
-    await page.goto(`/?student=${studentId}`);
-    await expect(page.getByTestId('streak-count-value')).toContainText('42 days');
+    await page.goto('/');
+    await registerStudentAccount(page, {
+      displayName: 'Diya Sharma',
+      emailPrefix: 'persist',
+    });
 
-    // 1. Join Startup Launchpad circle (persisted to FastAPI/store)
+    await expect(page.getByTestId('streak-count-value')).toContainText('0 days');
+    await expect(page.getByTestId('joined-circles-count')).toContainText('0 / 5 Circles Joined');
+
+    // 1. Join Startup Launchpad circle (persisted via /students/me/circles + CSRF)
     await page.getByRole('tab', { name: /Startup Launchpad/ }).click();
     await page.getByTestId('join-circle-button').click();
-    await expect(page.getByTestId('joined-circles-count')).toContainText('2 / 5 Circles Joined');
+    await expect(page.getByTestId('joined-circles-count')).toContainText('1 / 5 Circles Joined');
 
-    // 2. Complete 30s Speaker Booth SSE stream
+    // 2. Complete 30s Speaker Booth SSE stream -> verified streak advances 0 -> 1
     await page.getByTestId('simulated-pitch-button').click();
     await expect(page.getByTestId('booth-sse-log')).toContainText(/final summary/i, {
       timeout: 10_000,
     });
+    await expect(page.getByTestId('streak-count-value')).toContainText('1 days', {
+      timeout: 10_000,
+    });
 
-    // 3. Win -> Pause-on-Loss -> Win streak progression (42 -> 43 -> paused 43 -> 44)
-    await page.getByTestId('win-match-button').click();
-    await expect(page.getByTestId('streak-count-value')).toContainText('43 days');
+    // 3. Trigger Pause-on-Loss -> preserves 1-day rung with zero reset
     await page.getByTestId('pause-on-loss-button').click();
     await expect(page.getByTestId('streak-status-badge')).toContainText(/paused · rung protected/i);
-    await expect(page.getByTestId('streak-count-value')).toContainText('43 days');
-    await page.getByTestId('win-match-button').click();
-    await expect(page.getByTestId('streak-count-value')).toContainText('44 days');
+    await expect(page.getByTestId('streak-count-value')).toContainText('1 days');
 
-    // Ensure background streak/circle POSTs settle, then hard-reload browser to prove real persistence
+    // Ensure background mutations settle, then hard-reload to prove HttpOnly session + DB persistence
     await page.waitForTimeout(300);
     await page.reload();
 
-    await expect(page.getByTestId('streak-count-value')).toContainText('44 days', {
+    await expect(page.getByTestId('hero-signed-in-bar')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('signed-in-alias')).toContainText('Diya Sharma');
+    await expect(page.getByTestId('streak-count-value')).toContainText('1 days', {
       timeout: 10_000,
     });
-    await expect(page.getByTestId('joined-circles-count')).toContainText('2 / 5 Circles Joined');
+    await expect(page.getByTestId('streak-status-badge')).toContainText(/paused · rung protected/i);
+    await expect(page.getByTestId('joined-circles-count')).toContainText('1 / 5 Circles Joined');
 
     // 4. Mint ES256 SD-JWT Passport from persisted backend vault & verify as Company
     await page.getByTestId('load-minted-token-button').click();
     await expect(page.getByTestId('recruiter-status-pill')).toContainText('Verified Authentic', {
       timeout: 10_000,
     });
-    await expect(page.getByTestId('passport-streak-claim')).toContainText('44 days');
+    await expect(page.getByTestId('passport-streak-claim')).toContainText('1 days');
     await expect(page.getByTestId('passport-badges-claim')).toContainText('Startup Launchpad');
 
-    // 5. Audit EVERY captured browser API response body for 0-byte private demerit/PII leakage
+    // 5. Audit EVERY captured browser API response body for 0-byte private demerit/password leakage
     expect(apiBodies.length).toBeGreaterThanOrEqual(6);
     const forbiddenFragments = [
       'private_demerit_points',
       'private_demerit_notes',
       'private_email',
+      'password_hash',
       'confidential coaching note',
       'internal mentor flag',
-      '.private.pii@campus.edu',
     ];
     for (const record of apiBodies) {
       const lower = record.body.toLowerCase();
@@ -206,7 +214,7 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Persistence & Full
   test('passes WCAG 2.1 AA Axe-core across all 4 audience tabs and open Judge Inspector Drawer', async ({
     page,
   }) => {
-    await page.goto('/?student=stu_pw_wcag');
+    await page.goto('/');
     const audienceSection = page.locator('#audience-morph-section');
     const tabNames = ['Students', 'Colleges', 'Companies', 'Communities'] as const;
 
@@ -216,7 +224,6 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Persistence & Full
         'aria-selected',
         'true',
       );
-      // Wait for AnimatePresence opacity transition (220ms) to finish before running Axe contrast audit
       await expect(audienceSection.getByRole('tabpanel')).toHaveCSS('opacity', '1');
       const audit = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

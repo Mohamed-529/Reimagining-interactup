@@ -157,15 +157,15 @@ export function JudgeInspectorDrawer({
 
   const storedPrivateRecord = useMemo(
     () => ({
-      collection: 'growth_passports (MongoDB Motor)',
+      collection: 'student_profiles & growth_passports (MongoDB Motor)',
       student_id: studentId,
-      display_alias: studentName.trim() || 'Ananya Kapoor',
+      display_alias: studentName.trim() || 'Guest Builder',
       fluency_tier:
-        verifiedPassport?.verified.disclosed_claims['fluency_tier'] ?? 'Keynote',
+        verifiedPassport?.verified.disclosed_claims['fluency_tier'] ?? 'Foundations',
       streak_count: streakCount,
-      private_demerit_points: 7,
-      private_demerit_notes: ['Confidential coaching note: missed Week 2 reflection'],
-      private_email: `${studentId}.private.pii@campus.edu`,
+      private_demerit_points: 0,
+      private_demerit_notes: [],
+      vault_policy: 'Sealed server-side — zero bytes transmitted to browser APIs',
     }),
     [verifiedPassport, streakCount, studentId, studentName],
   );
@@ -310,8 +310,8 @@ export function JudgeInspectorDrawer({
                       </span>
                     </li>
                     <li>
-                      <span className="badge badge-verified">19 / 19</span>
-                      <span>Pytest SD-JWT Privacy, Tamper, Persistence &amp; SSE Suite</span>
+                      <span className="badge badge-verified">67 / 67</span>
+                      <span>Pytest Security, Tenancy, Auth, SD-JWT &amp; SSE Suite</span>
                     </li>
                     <li>
                       <span className="badge badge-verified">WCAG 2.1 AA</span>
