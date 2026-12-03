@@ -218,17 +218,17 @@ async def test_speaker_badge_mint_blocks_forgery_and_derives_claims_strictly_fro
         )
         assert missing_sess.status_code == 404
 
-        # 3. Complete a real speaking session with fillers (NOT Keynote!)
+        # 3. Complete a real speaking session with fillers (NOT Keynote, still passes >=60% clarity)
         sse_resp = await client.post(
             "/api/v1/speaker-booth/analyze-stream",
             json={
                 "topic": "Genuine speaking test",
                 "transcript": (
-                    "Um today we are basically like building a real speaking studio where um "
-                    "every student actually practices aloud for thirty seconds without faking "
-                    "their credentials or scores."
+                    "Um today we are basically building a real speaking studio because every "
+                    "student actually practices aloud for thirty seconds without faking their "
+                    "credentials or scores before campus interviews."
                 ),
-                "duration_seconds": 15.0,
+                "duration_seconds": 14.0,
             },
             headers=ctx["headers"],
         )

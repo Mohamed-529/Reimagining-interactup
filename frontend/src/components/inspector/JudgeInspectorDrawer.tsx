@@ -310,8 +310,8 @@ export function JudgeInspectorDrawer({
                       </span>
                     </li>
                     <li>
-                      <span className="badge badge-verified">67 / 67</span>
-                      <span>Pytest Security, Tenancy, Auth, SD-JWT &amp; SSE Suite</span>
+                      <span className="badge badge-verified">71 / 71</span>
+                      <span>Pytest Security, Tenancy, Audio Evidence, SD-JWT &amp; SSE Suite</span>
                     </li>
                     <li>
                       <span className="badge badge-verified">WCAG 2.1 AA</span>

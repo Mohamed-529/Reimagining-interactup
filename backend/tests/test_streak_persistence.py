@@ -426,7 +426,8 @@ async def test_full_student_to_company_persisted_journey() -> None:
         assert mint_resp.status_code == 201
         minted = mint_resp.json()
         assert minted["streak_count"] == 2
-        assert minted["circle_badges"] == ["Startup Launchpad"]
+        assert "Startup Launchpad" in minted["circle_badges"]
+        assert "First Verified Pitch" in minted["circle_badges"]
 
         # Confirm server stored full SD-JWT credential in growth_passports collection
         stored_passport = await mongo_manager.get_passport_record(minted["passport_id"])
@@ -446,7 +447,8 @@ async def test_full_student_to_company_persisted_journey() -> None:
         assert verified["display_alias"] == "Diya S."
         assert verified["disclosed_claims"]["streak_count"] == 2
         assert verified["disclosed_claims"]["fluency_tier"] == "Keynote"
-        assert verified["disclosed_claims"]["circle_badges"] == ["Startup Launchpad"]
+        assert "Startup Launchpad" in verified["disclosed_claims"]["circle_badges"]
+        assert "First Verified Pitch" in verified["disclosed_claims"]["circle_badges"]
         assert "private_demerit_points" not in verified["disclosed_claims"]
 
 

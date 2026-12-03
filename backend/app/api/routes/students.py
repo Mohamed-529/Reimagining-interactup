@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 
 from app.core.auth import AuthenticatedUser, require_roles
 from app.core.config import get_settings
@@ -16,11 +16,17 @@ from app.db.mongodb import (
     mongo_manager,
 )
 from app.schemas.passport import (
+    AchievementCatalogItemResponse,
+    AchievementRecordResponse,
     CircleMembershipRequest,
     PassportIssueRequest,
     PublicPassportMintResponse,
+    StudentAchievementsResponse,
+    StudentActivitiesResponse,
+    StudentActivityItemResponse,
     StudentPublicStateResponse,
 )
+from app.services.evidence_verifier import ACHIEVEMENT_CATALOG
 
 router = APIRouter(prefix="/students", tags=["students"])
 
@@ -61,6 +67,82 @@ async def get_my_student_state(
     return StudentPublicStateResponse(**public_state)
 
 
+@router.get("/me/achievements", response_model=StudentAchievementsResponse)
+async def get_my_student_achievements(
+    current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_READ_GUARD)],
+) -> StudentAchievementsResponse:
+    """Return verified earned achievements and transparent rule criteria for locked milestones."""
+    student_id, college_id = _require_student_identity(current_user)
+    earned_docs = await mongo_manager.list_student_achievements(
+        student_id=student_id,
+        college_id=college_id,
+    )
+    earned_by_code = {str(doc["rule_code"]): doc for doc in earned_docs}
+
+    earned_records = [
+        AchievementRecordResponse(
+            achievement_id=str(doc["achievement_id"]),
+            rule_code=str(doc["rule_code"]),
+            title=str(doc["title"]),
+            badge_label=str(doc["badge_label"]),
+            status="verified",
+            evidence_session_ids=[str(sid) for sid in doc.get("evidence_session_ids", [])],
+            criteria_snapshot=dict(doc.get("criteria_snapshot", {})),
+            earned_at=str(doc["earned_at"]),
+        )
+        for doc in earned_docs
+    ]
+
+    catalog_items = [
+        AchievementCatalogItemResponse(
+            rule_code=rule.rule_code,
+            title=rule.title,
+            badge_label=rule.badge_label,
+            description=rule.description,
+            criteria_summary=rule.criteria_summary,
+            earned=rule.rule_code in earned_by_code,
+            earned_at=(
+                str(earned_by_code[rule.rule_code]["earned_at"])
+                if rule.rule_code in earned_by_code
+                else None
+            ),
+            evidence_session_ids=(
+                [str(sid) for sid in earned_by_code[rule.rule_code].get("evidence_session_ids", [])]
+                if rule.rule_code in earned_by_code
+                else []
+            ),
+        )
+        for rule in ACHIEVEMENT_CATALOG
+    ]
+    return StudentAchievementsResponse(earned=earned_records, catalog=catalog_items)
+
+
+@router.get("/me/activities", response_model=StudentActivitiesResponse)
+async def get_my_student_activities(
+    current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_READ_GUARD)],
+    limit: int = Query(default=30, ge=1, le=100),
+) -> StudentActivitiesResponse:
+    """Return newest-first immutable student activity timeline (zero private vault fields)."""
+    student_id, college_id = _require_student_identity(current_user)
+    activities = await mongo_manager.list_student_activities(
+        student_id=student_id,
+        limit=limit,
+        college_id=college_id,
+    )
+    return StudentActivitiesResponse(
+        activities=[
+            StudentActivityItemResponse(
+                activity_id=str(doc["activity_id"]),
+                activity_type=str(doc["activity_type"]),
+                summary=str(doc["summary"]),
+                metadata=dict(doc.get("metadata", {})),
+                created_at=str(doc["created_at"]),
+            )
+            for doc in activities
+        ]
+    )
+
+
 @router.post("/me/circles", response_model=StudentPublicStateResponse)
 @limiter.limit(lambda: get_settings().student_mutation_rate_limit)
 async def update_my_circle_membership(
@@ -75,6 +157,18 @@ async def update_my_circle_membership(
         circle_id=payload.circle_id,
         action=payload.action,
         college_id=college_id,
+    )
+    circle_label = CIRCLE_ID_TO_BADGE.get(payload.circle_id, payload.circle_id)
+    await mongo_manager.record_student_activity(
+        student_id=student_id,
+        college_id=college_id,
+        activity_type="circle_joined" if payload.action == "join" else "circle_left",
+        summary=(
+            f"Joined {circle_label} circle"
+            if payload.action == "join"
+            else f"Left {circle_label} circle"
+        ),
+        metadata={"circle_id": payload.circle_id, "action": payload.action},
     )
     return StudentPublicStateResponse(**updated)
 
@@ -91,6 +185,13 @@ async def pause_my_streak(
         student_id=student_id,
         outcome="loss",
         college_id=college_id,
+    )
+    await mongo_manager.record_student_activity(
+        student_id=student_id,
+        college_id=college_id,
+        activity_type="streak_paused",
+        summary=f"Activated Pause-on-Loss protection at {updated['streak_count']} days",
+        metadata={"streak_count": int(updated["streak_count"]), "rank_tier": updated["rank_tier"]},
     )
     return StudentPublicStateResponse(**updated)
 
@@ -149,6 +250,17 @@ async def mint_my_passport_from_vault(
         streak_count=issue_req.streak_count,
         appreciation_points=issue_req.appreciation_points,
         circle_badges=issue_req.circle_badges,
+    )
+    await mongo_manager.record_student_activity(
+        student_id=student_id,
+        college_id=college_id,
+        activity_type="passport_minted",
+        summary=f"Issued Growth Passport ({passport_id}) from verified student vault",
+        metadata={
+            "passport_id": passport_id,
+            "fluency_tier": issue_req.fluency_tier,
+            "streak_count": issue_req.streak_count,
+        },
     )
 
     return PublicPassportMintResponse(

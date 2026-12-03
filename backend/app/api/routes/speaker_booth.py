@@ -1,18 +1,28 @@
-"""Authenticated, rate-limited AI Speaker Booth diagnostics & DB-derived SD-JWT badge mint."""
+"""Authenticated Phase 2 AI Speaker Booth: audio upload + STT, SSE coaching, history & badges."""
 
 from __future__ import annotations
 
 import asyncio
-import re
 import time
 from collections.abc import AsyncIterator
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Path,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
 from fastapi.responses import StreamingResponse
 
 from app.core.auth import AuthenticatedUser, require_roles
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.security import limiter, passport_authority
 from app.db.mongodb import (
     CIRCLE_ID_TO_BADGE,
@@ -21,6 +31,7 @@ from app.db.mongodb import (
     mongo_manager,
 )
 from app.schemas.passport import (
+    EvidenceCheckResponse,
     FluencyTier,
     PassportIssueRequest,
     PublicPassportMintResponse,
@@ -29,20 +40,28 @@ from app.schemas.passport import (
     SpeakerBoothAnalyzeResponse,
     SpeakerBoothStreamEvent,
     SpeakerBoothStreamRequest,
+    SpeakerSessionDetailResponse,
+    SpeakerSessionListResponse,
+)
+from app.services.evidence_verifier import (
+    evaluate_newly_eligible_achievements,
+    evaluate_session_evidence,
+)
+from app.services.speech_analysis import analyze_speech
+from app.services.transcription import (
+    AudioValidationError,
+    TranscriptionUnavailableError,
+    transcription_service,
+    validate_audio_upload,
 )
 
 router = APIRouter(prefix="/speaker-booth", tags=["speaker-booth"])
 
-_STUDENT_CSRF_GUARD = require_roles("student", require_csrf=True)
+SESSION_ID_PATTERN = r"^ses_[a-zA-Z0-9_-]{4,60}$"
 
-FILLER_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("um", re.compile(r"\bum+\b", re.IGNORECASE)),
-    ("uh", re.compile(r"\buh+\b", re.IGNORECASE)),
-    ("like", re.compile(r"\blike\b", re.IGNORECASE)),
-    ("basically", re.compile(r"\bbasically\b", re.IGNORECASE)),
-    ("actually", re.compile(r"\bactually\b", re.IGNORECASE)),
-    ("you know", re.compile(r"\byou know\b", re.IGNORECASE)),
-)
+_STUDENT_READ_GUARD = require_roles("student")
+_STUDENT_CSRF_GUARD = require_roles("student", require_csrf=True)
+_SESSION_DETAIL_READ_GUARD = require_roles("student", "college_admin", "platform_admin")
 
 SPEAKER_BADGE_PUBLIC_CLAIMS: tuple[str, ...] = (
     "fluency_tier",
@@ -51,8 +70,9 @@ SPEAKER_BADGE_PUBLIC_CLAIMS: tuple[str, ...] = (
     "circle_badges",
 )
 
-MIN_STREAK_QUALIFYING_WORDS = 15
-MIN_STREAK_QUALIFYING_CLARITY = 50
+
+def _resolve_settings(request: Request) -> Settings:
+    return getattr(request.app.state, "settings", None) or get_settings()
 
 
 def _require_student_identity(current_user: AuthenticatedUser) -> tuple[str, str]:
@@ -63,61 +83,6 @@ def _require_student_identity(current_user: AuthenticatedUser) -> tuple[str, str
         )
     college_id = current_user.college_id or DEFAULT_INDEPENDENT_COLLEGE_ID
     return current_user.student_id, college_id
-
-
-def _classify_fluency_tier(wpm: float, filler_ratio: float) -> FluencyTier:
-    if 120.0 <= wpm <= 168.0 and filler_ratio <= 0.025:
-        return "Keynote"
-    if 105.0 <= wpm <= 185.0 and filler_ratio <= 0.06:
-        return "Persuasive"
-    if wpm >= 80.0 and filler_ratio <= 0.12:
-        return "Articulate"
-    return "Foundations"
-
-
-def _compute_metrics(
-    transcript: str,
-    elapsed_seconds: float,
-) -> tuple[float, list[str], int, int, FluencyTier, str]:
-    words = re.findall(r"[A-Za-z0-9']+", transcript)
-    word_count = len(words)
-    wpm = round((word_count / elapsed_seconds) * 60.0, 1) if word_count > 0 else 0.0
-
-    detected_fillers: list[str] = []
-    for label, pattern in FILLER_PATTERNS:
-        matches = pattern.findall(transcript)
-        detected_fillers.extend([label] * len(matches))
-
-    filler_count = len(detected_fillers)
-    filler_ratio = (filler_count / word_count) if word_count > 0 else 1.0
-
-    clarity_penalty = min(55, filler_count * 9)
-    clarity_score = max(25, min(100, 100 - clarity_penalty))
-
-    pace_penalty = 0 if 115.0 <= wpm <= 170.0 else min(30, int(abs(wpm - 142.0) * 0.35))
-    confidence_score = max(15, min(100, 100 - pace_penalty - min(42, filler_count * 7)))
-    tier = _classify_fluency_tier(wpm=wpm, filler_ratio=filler_ratio)
-
-    if filler_count >= 3:
-        top_filler = detected_fillers[0]
-        coach_tip = (
-            f"Replace '{top_filler}' pauses with a deliberate 0.5s silent breath "
-            "to sharpen executive authority."
-        )
-    elif wpm > 170.0:
-        coach_tip = (
-            "Pace ran hot above 170 WPM—anchor your key proof point with a slow deliberate beat."
-        )
-    elif wpm < 110.0:
-        coach_tip = (
-            "Pick up opening momentum toward 135 WPM to hook listeners within the first 5 seconds."
-        )
-    else:
-        coach_tip = (
-            "Crisp executive cadence and clean phrasing—ready to mint into your Growth Passport."
-        )
-
-    return wpm, detected_fillers, clarity_score, confidence_score, tier, coach_tip
 
 
 def _split_progressive_segments(transcript: str) -> list[str]:
@@ -139,6 +104,170 @@ def _format_sse_frame(event: SpeakerBoothStreamEvent) -> str:
     return f"event: {event.event_type}\ndata: {event.model_dump_json()}\n\n"
 
 
+def _to_session_detail_response(
+    doc: dict[str, Any],
+    *,
+    newly_earned: list[str] | None = None,
+) -> SpeakerSessionDetailResponse:
+    raw_checks = doc.get("evidence_checks", [])
+    checks = [EvidenceCheckResponse(**check) for check in raw_checks if isinstance(check, dict)]
+    evidence_status = (
+        "verified" if doc.get("evidence_status", "verified") == "verified" else "needs_practice"
+    )
+    return SpeakerSessionDetailResponse(
+        session_id=str(doc["session_id"]),
+        student_id=str(doc["student_id"]),
+        college_id=str(doc.get("college_id") or DEFAULT_INDEPENDENT_COLLEGE_ID),
+        topic=str(doc["topic"]),
+        input_mode=str(doc.get("input_mode", "transcript_practice")),
+        transcript=str(doc.get("transcript", "")),
+        duration_seconds=float(doc.get("duration_seconds", 0.0)),
+        word_count=int(doc.get("word_count", 0)),
+        wpm=float(doc["wpm"]),
+        filler_words=[str(w) for w in doc.get("filler_words", [])],
+        filler_count=int(doc["filler_count"]),
+        clarity_score=int(doc["clarity_score"]),
+        pacing_score=int(doc.get("pacing_score", 0)),
+        structure_score=int(doc.get("structure_score", 0)),
+        vocabulary_diversity=float(doc.get("vocabulary_diversity", 0.0)),
+        confidence_score=int(doc["confidence_score"]),
+        confidence_tier=doc["confidence_tier"],
+        actionable_coach_tip=str(doc.get("actionable_coach_tip", "")),
+        feedback_strengths=[str(s) for s in doc.get("feedback_strengths", [])],
+        feedback_improvements=[str(s) for s in doc.get("feedback_improvements", [])],
+        evidence_status=evidence_status,
+        evidence_checks=checks,
+        qualifies_for_passport=bool(doc.get("qualifies_for_passport", True)),
+        stt_provider=str(doc.get("stt_provider", "guided_transcript")),
+        audio_sha256=str(doc["audio_sha256"]) if doc.get("audio_sha256") is not None else None,
+        audio_mime_type=(
+            str(doc["audio_mime_type"]) if doc.get("audio_mime_type") is not None else None
+        ),
+        audio_bytes=int(doc["audio_bytes"]) if doc.get("audio_bytes") is not None else None,
+        latency_ms=float(doc["latency_ms"]),
+        newly_earned_achievements=list(newly_earned or []),
+        created_at=str(doc["created_at"]),
+    )
+
+
+async def _persist_verified_session_and_achievements(
+    *,
+    student_id: str,
+    college_id: str,
+    topic: str,
+    transcript: str,
+    duration_seconds: float,
+    input_mode: str,
+    stt_provider: str,
+    latency_ms: float,
+    audio_sha256: str | None = None,
+    audio_mime_type: str | None = None,
+    audio_bytes: int | None = None,
+) -> tuple[dict[str, Any], list[str]]:
+    """Run deterministic speech + evidence checks, persist session, activity & achievements."""
+    analysis = analyze_speech(transcript=transcript, elapsed_seconds=duration_seconds)
+    evaluation = evaluate_session_evidence(
+        analysis=analysis,
+        duration_seconds=duration_seconds,
+    )
+
+    saved_session = await mongo_manager.record_speaker_session(
+        student_id=student_id,
+        college_id=college_id,
+        topic=topic,
+        wpm=analysis.wpm,
+        filler_count=analysis.filler_count,
+        clarity_score=analysis.clarity_score,
+        confidence_score=analysis.confidence_score,
+        confidence_tier=analysis.confidence_tier,
+        latency_ms=latency_ms,
+        advance_streak=evaluation.qualifies_for_passport,
+        input_mode=input_mode,
+        transcript=transcript,
+        duration_seconds=duration_seconds,
+        word_count=analysis.word_count,
+        filler_words=analysis.filler_words,
+        pacing_score=analysis.pacing_score,
+        structure_score=analysis.structure_score,
+        vocabulary_diversity=analysis.vocabulary_diversity,
+        actionable_coach_tip=analysis.actionable_coach_tip,
+        feedback_strengths=analysis.feedback_strengths,
+        feedback_improvements=analysis.feedback_improvements,
+        evidence_status=evaluation.evidence_status,
+        evidence_checks=[check.to_dict() for check in evaluation.checks],
+        qualifies_for_passport=evaluation.qualifies_for_passport,
+        stt_provider=stt_provider,
+        audio_sha256=audio_sha256,
+        audio_mime_type=audio_mime_type,
+        audio_bytes=audio_bytes,
+    )
+
+    await mongo_manager.record_student_activity(
+        student_id=student_id,
+        college_id=college_id,
+        activity_type="speaking_session_completed",
+        summary=(
+            f"Completed {analysis.confidence_tier} speaking run on '{topic[:64]}' "
+            f"({evaluation.evidence_status})"
+        ),
+        metadata={
+            "session_id": str(saved_session["session_id"]),
+            "input_mode": input_mode,
+            "evidence_status": evaluation.evidence_status,
+            "clarity_score": analysis.clarity_score,
+            "structure_score": analysis.structure_score,
+            "wpm": analysis.wpm,
+        },
+    )
+
+    newly_earned_titles: list[str] = []
+    if evaluation.qualifies_for_passport:
+        all_sessions = await mongo_manager.list_speaker_sessions(
+            student_id=student_id,
+            limit=100,
+            college_id=college_id,
+        )
+        verified_ids = [
+            str(s["session_id"]) for s in all_sessions if s.get("evidence_status") == "verified"
+        ]
+        existing_achievements = await mongo_manager.list_student_achievements(
+            student_id=student_id,
+            college_id=college_id,
+        )
+        existing_codes = {str(item["rule_code"]) for item in existing_achievements}
+
+        unlocked_specs = evaluate_newly_eligible_achievements(
+            session_doc=saved_session,
+            verified_session_ids=verified_ids,
+            existing_rule_codes=existing_codes,
+        )
+        for rule_def, evidence_ids, snapshot in unlocked_specs:
+            granted = await mongo_manager.grant_student_achievement(
+                student_id=student_id,
+                college_id=college_id,
+                rule_code=rule_def.rule_code,
+                title=rule_def.title,
+                badge_label=rule_def.badge_label,
+                evidence_session_ids=evidence_ids,
+                criteria_snapshot=snapshot,
+            )
+            if granted is not None:
+                newly_earned_titles.append(rule_def.badge_label)
+                await mongo_manager.record_student_activity(
+                    student_id=student_id,
+                    college_id=college_id,
+                    activity_type="achievement_earned",
+                    summary=f"Earned verified achievement: {rule_def.badge_label}",
+                    metadata={
+                        "rule_code": rule_def.rule_code,
+                        "achievement_id": str(granted["achievement_id"]),
+                        "evidence_session_ids": evidence_ids,
+                    },
+                )
+
+    return saved_session, newly_earned_titles
+
+
 @router.post("/analyze", response_model=SpeakerBoothAnalyzeResponse)
 @limiter.limit(lambda: get_settings().speaker_booth_rate_limit)
 async def analyze_speech_chunk(
@@ -147,18 +276,129 @@ async def analyze_speech_chunk(
     _current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_CSRF_GUARD)],
 ) -> SpeakerBoothAnalyzeResponse:
     """Analyze a single transcript chunk for WPM pace, filler words, and confidence score."""
-    wpm, detected_fillers, _, confidence_score, tier, _ = _compute_metrics(
+    analysis = analyze_speech(
         transcript=payload.transcript_chunk,
         elapsed_seconds=payload.elapsed_seconds,
     )
 
     return SpeakerBoothAnalyzeResponse(
-        words_per_minute=wpm,
-        filler_word_count=len(detected_fillers),
-        detected_fillers=detected_fillers,
-        confidence_score=confidence_score,
-        suggested_fluency_tier=tier,
+        words_per_minute=analysis.wpm,
+        filler_word_count=analysis.filler_count,
+        detected_fillers=analysis.filler_words,
+        confidence_score=analysis.confidence_score,
+        suggested_fluency_tier=analysis.confidence_tier,
     )
+
+
+@router.post(
+    "/sessions/audio",
+    response_model=SpeakerSessionDetailResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+@limiter.limit(lambda: get_settings().speaker_booth_rate_limit)
+async def upload_and_analyze_audio_session(
+    request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_CSRF_GUARD)],
+    audio: UploadFile = File(...),  # noqa: B008
+    topic: str = Form(..., min_length=3, max_length=240),  # noqa: B008
+    duration_seconds: float = Form(..., gt=0.5, le=120.0),  # noqa: B008
+    fallback_transcript: str | None = Form(default=None, max_length=5000),  # noqa: B008
+) -> SpeakerSessionDetailResponse:
+    """Ingest real recorded audio, verify headers/SHA-256, transcribe via STT & persist evidence."""
+    student_id, college_id = _require_student_identity(current_user)
+    vault = await mongo_manager.get_student_vault(student_id=student_id, college_id=college_id)
+    if vault is None:
+        raise StudentNotFoundError(student_id)
+
+    settings = _resolve_settings(request)
+    started = time.perf_counter()
+
+    # Enforce hard upper bound while reading uploaded audio to prevent memory exhaustion
+    raw_bytes = await audio.read(settings.max_audio_upload_bytes + 1)
+    try:
+        artifact = validate_audio_upload(
+            raw_bytes=raw_bytes,
+            content_type=audio.content_type,
+            filename=audio.filename,
+            max_bytes=settings.max_audio_upload_bytes,
+        )
+        transcription = await transcription_service.transcribe_audio(
+            artifact=artifact,
+            settings=settings,
+            fallback_transcript=fallback_transcript,
+        )
+    except AudioValidationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    except TranscriptionUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+    latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
+    saved_session, newly_earned = await _persist_verified_session_and_achievements(
+        student_id=student_id,
+        college_id=college_id,
+        topic=topic.strip(),
+        transcript=transcription.transcript,
+        duration_seconds=duration_seconds,
+        input_mode="audio_upload",
+        stt_provider=transcription.stt_provider,
+        latency_ms=latency_ms,
+        audio_sha256=transcription.audio_sha256,
+        audio_mime_type=transcription.audio_mime_type,
+        audio_bytes=transcription.audio_bytes,
+    )
+    return _to_session_detail_response(saved_session, newly_earned=newly_earned)
+
+
+@router.get("/sessions", response_model=SpeakerSessionListResponse)
+async def list_my_speaking_sessions(
+    current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_READ_GUARD)],
+    limit: int = Query(default=20, ge=1, le=100),
+) -> SpeakerSessionListResponse:
+    """Return the authenticated student's newest-first saved speaking session history."""
+    student_id, college_id = _require_student_identity(current_user)
+    sessions = await mongo_manager.list_speaker_sessions(
+        student_id=student_id,
+        limit=limit,
+        college_id=college_id,
+    )
+    return SpeakerSessionListResponse(
+        sessions=[_to_session_detail_response(doc) for doc in sessions]
+    )
+
+
+@router.get("/sessions/{session_id}", response_model=SpeakerSessionDetailResponse)
+async def get_speaking_session_detail(
+    current_user: Annotated[AuthenticatedUser, Depends(_SESSION_DETAIL_READ_GUARD)],
+    session_id: str = Path(pattern=SESSION_ID_PATTERN),
+) -> SpeakerSessionDetailResponse:
+    """Inspect a saved speaking session strictly within ownership or college-admin tenant scope."""
+    student_scope: str | None = None
+    college_scope: str | None = None
+
+    if current_user.role == "student":
+        student_scope, college_scope = _require_student_identity(current_user)
+    elif current_user.role == "college_admin":
+        if not current_user.college_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="College administrator account is not bound to a college workspace.",
+            )
+        college_scope = current_user.college_id
+
+    found = await mongo_manager.get_speaker_session_by_id(
+        session_id=session_id,
+        student_id=student_scope,
+        college_id=college_scope,
+    )
+    if found is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Speaking session not found.",
+        )
+    return _to_session_detail_response(found)
 
 
 @router.post("/analyze-stream")
@@ -168,7 +408,7 @@ async def analyze_speech_stream(
     payload: SpeakerBoothStreamRequest,
     current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_CSRF_GUARD)],
 ) -> StreamingResponse:
-    """Stream progressive AI Speaker Booth diagnostics via SSE and persist a verified session."""
+    """Stream progressive AI Speaker Booth diagnostics via SSE and persist verified evidence."""
     student_id, college_id = _require_student_identity(current_user)
     vault = await mongo_manager.get_student_vault(student_id=student_id, college_id=college_id)
     if vault is None:
@@ -177,53 +417,66 @@ async def analyze_speech_stream(
     started = time.perf_counter()
     segments = _split_progressive_segments(payload.transcript)
     total_chunks = len(segments)
-    total_word_count = len(re.findall(r"[A-Za-z0-9']+", payload.transcript))
 
     async def event_generator() -> AsyncIterator[str]:
         for idx, cumulative_text in enumerate(segments, start=1):
             fraction = idx / total_chunks
             elapsed_slice = max(0.5, payload.duration_seconds * fraction)
-            wpm, fillers, clarity, confidence, tier, coach_tip = _compute_metrics(
+            analysis = analyze_speech(
                 transcript=cumulative_text,
                 elapsed_seconds=elapsed_slice,
             )
             latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
             is_final = idx == total_chunks
             event_type = "final_summary" if is_final else "chunk_metrics"
+
             persisted_session_id: str | None = None
+            evidence_status: Any = None
+            qualifies_for_passport: bool | None = None
+            evidence_checks: list[EvidenceCheckResponse] = []
+            newly_earned: list[str] = []
 
             if is_final:
-                qualifies_for_streak = (
-                    clarity >= MIN_STREAK_QUALIFYING_CLARITY
-                    and total_word_count >= MIN_STREAK_QUALIFYING_WORDS
-                )
-                saved_session = await mongo_manager.record_speaker_session(
+                saved_session, newly_earned = await _persist_verified_session_and_achievements(
                     student_id=student_id,
                     college_id=college_id,
                     topic=payload.topic,
-                    wpm=wpm,
-                    filler_count=len(fillers),
-                    clarity_score=clarity,
-                    confidence_score=confidence,
-                    confidence_tier=tier,
+                    transcript=payload.transcript,
+                    duration_seconds=payload.duration_seconds,
+                    input_mode="transcript_practice",
+                    stt_provider="guided_transcript",
                     latency_ms=latency_ms,
-                    advance_streak=qualifies_for_streak,
                 )
                 persisted_session_id = str(saved_session["session_id"])
+                evidence_status = saved_session["evidence_status"]
+                qualifies_for_passport = bool(saved_session["qualifies_for_passport"])
+                evidence_checks = [
+                    EvidenceCheckResponse(**check)
+                    for check in saved_session.get("evidence_checks", [])
+                ]
 
             event = SpeakerBoothStreamEvent(
                 event_type=event_type,
                 chunk_index=idx,
                 total_chunks=total_chunks,
-                wpm=wpm,
-                filler_words=fillers,
-                filler_count=len(fillers),
-                clarity_score=clarity,
-                confidence_score=confidence,
-                confidence_tier=tier,
-                actionable_coach_tip=coach_tip,
+                wpm=analysis.wpm,
+                filler_words=analysis.filler_words,
+                filler_count=analysis.filler_count,
+                clarity_score=analysis.clarity_score,
+                confidence_score=analysis.confidence_score,
+                confidence_tier=analysis.confidence_tier,
+                actionable_coach_tip=analysis.actionable_coach_tip,
                 latency_ms=latency_ms,
                 session_id=persisted_session_id,
+                pacing_score=analysis.pacing_score,
+                structure_score=analysis.structure_score,
+                vocabulary_diversity=analysis.vocabulary_diversity,
+                evidence_status=evidence_status,
+                qualifies_for_passport=qualifies_for_passport,
+                evidence_checks=evidence_checks,
+                feedback_strengths=analysis.feedback_strengths,
+                feedback_improvements=analysis.feedback_improvements,
+                newly_earned_achievements=newly_earned,
             )
             yield _format_sse_frame(event)
             if not is_final:
@@ -251,7 +504,7 @@ async def mint_speaker_booth_badge(
     payload: SpeakerBadgeMintRequest,
     current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_CSRF_GUARD)],
 ) -> PublicPassportMintResponse:
-    """Mint an ES256 SD-JWT Growth Passport strictly from a persisted, owned speaker session."""
+    """Mint an ES256 SD-JWT Growth Passport strictly from a verified, owned speaker session."""
     student_id, college_id = _require_student_identity(current_user)
     session_doc = await mongo_manager.get_speaker_session_by_id(
         session_id=payload.session_id,
@@ -262,6 +515,18 @@ async def mint_speaker_booth_badge(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Verified speaking session not found.",
+        )
+
+    if not bool(session_doc.get("qualifies_for_passport", False)):
+        failed_labels = [
+            f"{check['label']} ({check['actual']}; need {check['requirement']})"
+            for check in session_doc.get("evidence_checks", [])
+            if isinstance(check, dict) and not check.get("passed", False)
+        ]
+        summary = "; ".join(failed_labels) if failed_labels else "Required evidence checks failed."
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Session did not pass evidence verification checks: {summary}",
         )
 
     vault = await mongo_manager.get_student_vault(student_id=student_id, college_id=college_id)
@@ -315,6 +580,17 @@ async def mint_speaker_booth_badge(
         streak_count=issue_payload.streak_count,
         appreciation_points=issue_payload.appreciation_points,
         circle_badges=issue_payload.circle_badges,
+    )
+    await mongo_manager.record_student_activity(
+        student_id=student_id,
+        college_id=college_id,
+        activity_type="passport_minted",
+        summary=f"Issued Growth Passport ({passport_id}) with verified {verified_tier} badge",
+        metadata={
+            "passport_id": passport_id,
+            "source_session_id": payload.session_id,
+            "fluency_tier": verified_tier,
+        },
     )
 
     return PublicPassportMintResponse(

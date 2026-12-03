@@ -121,6 +121,16 @@ class SpeakerBoothStreamRequest(StrictBaseModel):
     duration_seconds: float = Field(gt=0.5, le=120.0)
 
 
+class EvidenceCheckResponse(StrictBaseModel):
+    """Single deterministic verification criterion evaluated on a speaking session."""
+
+    rule_id: str
+    label: str
+    passed: bool
+    actual: str
+    requirement: str
+
+
 class SpeakerBoothStreamEvent(StrictBaseModel):
     """Progressive or final diagnostic payload streamed over SSE."""
 
@@ -136,6 +146,105 @@ class SpeakerBoothStreamEvent(StrictBaseModel):
     actionable_coach_tip: str
     latency_ms: float = Field(ge=0.0)
     session_id: str | None = None
+    pacing_score: int | None = None
+    structure_score: int | None = None
+    vocabulary_diversity: float | None = None
+    evidence_status: Literal["verified", "needs_practice"] | None = None
+    qualifies_for_passport: bool | None = None
+    evidence_checks: list[EvidenceCheckResponse] = Field(default_factory=list)
+    feedback_strengths: list[str] = Field(default_factory=list)
+    feedback_improvements: list[str] = Field(default_factory=list)
+    newly_earned_achievements: list[str] = Field(default_factory=list)
+
+
+class SpeakerSessionDetailResponse(StrictBaseModel):
+    """Full persisted speaking session with structured feedback, audio hash, and evidence audit."""
+
+    session_id: str
+    student_id: str
+    college_id: str
+    topic: str
+    input_mode: str
+    transcript: str
+    duration_seconds: float
+    word_count: int
+    wpm: float
+    filler_words: list[str]
+    filler_count: int
+    clarity_score: int
+    pacing_score: int
+    structure_score: int
+    vocabulary_diversity: float
+    confidence_score: int
+    confidence_tier: FluencyTier
+    actionable_coach_tip: str
+    feedback_strengths: list[str]
+    feedback_improvements: list[str]
+    evidence_status: Literal["verified", "needs_practice"]
+    evidence_checks: list[EvidenceCheckResponse]
+    qualifies_for_passport: bool
+    stt_provider: str
+    audio_sha256: str | None = None
+    audio_mime_type: str | None = None
+    audio_bytes: int | None = None
+    latency_ms: float
+    newly_earned_achievements: list[str] = Field(default_factory=list)
+    created_at: str
+
+
+class SpeakerSessionListResponse(StrictBaseModel):
+    """Paginated student speaking session history."""
+
+    sessions: list[SpeakerSessionDetailResponse]
+
+
+class AchievementRecordResponse(StrictBaseModel):
+    """Persisted, evidence-backed verified student achievement."""
+
+    achievement_id: str
+    rule_code: str
+    title: str
+    badge_label: str
+    status: Literal["verified"]
+    evidence_session_ids: list[str]
+    criteria_snapshot: dict[str, object]
+    earned_at: str
+
+
+class AchievementCatalogItemResponse(StrictBaseModel):
+    """Transparent achievement rule status showing earned vs. locked criteria."""
+
+    rule_code: str
+    title: str
+    badge_label: str
+    description: str
+    criteria_summary: str
+    earned: bool
+    earned_at: str | None = None
+    evidence_session_ids: list[str] = Field(default_factory=list)
+
+
+class StudentAchievementsResponse(StrictBaseModel):
+    """Student's verified earned achievements alongside full rule catalog."""
+
+    earned: list[AchievementRecordResponse]
+    catalog: list[AchievementCatalogItemResponse]
+
+
+class StudentActivityItemResponse(StrictBaseModel):
+    """Single immutable student journey activity entry."""
+
+    activity_id: str
+    activity_type: str
+    summary: str
+    metadata: dict[str, object]
+    created_at: str
+
+
+class StudentActivitiesResponse(StrictBaseModel):
+    """Newest-first student activity timeline."""
+
+    activities: list[StudentActivityItemResponse]
 
 
 class SpeakerBadgeMintRequest(StrictBaseModel):

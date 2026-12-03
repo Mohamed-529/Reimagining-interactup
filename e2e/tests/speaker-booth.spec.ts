@@ -129,4 +129,89 @@ test.describe('InteractUp Nexus 3D — Authenticated Orbital Circles & Live SSE 
     expect(axeResults.violations).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
+
+  test('Phase 2: blocks unverified practice badge minting, verifies real WAV audio upload, and persists session history & achievements across reload', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') {
+        consoleErrors.push(message.text());
+      }
+    });
+    page.on('pageerror', (error) => {
+      consoleErrors.push(error.message);
+    });
+
+    await page.goto('/');
+    await registerStudentAccount(page, {
+      displayName: 'Kabir Menon',
+      emailPrefix: 'phase2audio',
+    });
+
+    // 1. Short filler-heavy transcript fails evidence verification -> Needs Practice & badge button stays disabled
+    await page.getByTestId('booth-transcript-input').fill('Um uh like basically actually hello world.');
+    await page.getByTestId('analyze-transcript-button').click();
+
+    await expect(page.getByTestId('evidence-verdict-badge')).toContainText('Needs Practice', {
+      timeout: 10_000,
+    });
+    await expect(page.getByTestId('mint-badge-button')).toBeDisabled();
+    await expect(page.getByTestId('streak-count-value')).toContainText('0 days');
+    await expect(page.getByTestId('earned-achievements-count')).toContainText('0 / 5 Earned');
+    await expect(page.getByTestId('saved-sessions-history')).toContainText('Needs Practice');
+
+    // 2. Upload a real PCM RIFF/WAVE audio file paired with structured speech -> passes all 5 checks
+    const sampleCount = 256;
+    const dataSize = sampleCount * 2;
+    const wav = Buffer.alloc(44 + dataSize);
+    wav.write('RIFF', 0, 'ascii');
+    wav.writeUInt32LE(36 + dataSize, 4);
+    wav.write('WAVE', 8, 'ascii');
+    wav.write('fmt ', 12, 'ascii');
+    wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20);
+    wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(16000, 24);
+    wav.writeUInt32LE(32000, 28);
+    wav.writeUInt16LE(2, 32);
+    wav.writeUInt16LE(16, 34);
+    wav.write('data', 36, 'ascii');
+    wav.writeUInt32LE(dataSize, 40);
+
+    await page
+      .getByTestId('booth-transcript-input')
+      .fill(
+        'First, millions of college students freeze during thirty second interviews because they never rehearse aloud with structured feedback. Instead, InteractUp turns every real audio pitch into verified clarity, pacing, and rhetorical structure credentials.',
+      );
+    await page.getByTestId('audio-upload-input').setInputFiles({
+      name: 'pitch-proof.wav',
+      mimeType: 'audio/wav',
+      buffer: wav,
+    });
+
+    await expect(page.getByTestId('evidence-verdict-badge')).toContainText(
+      'Verified · Audio Provenance',
+      { timeout: 10_000 },
+    );
+    await expect(page.getByTestId('mint-badge-button')).toBeEnabled();
+    await expect(page.getByTestId('streak-count-value')).toContainText('1 days');
+    await expect(page.getByTestId('achievement-rule-audio_podium_verified')).toContainText('Earned');
+    await expect(page.getByTestId('saved-sessions-history')).toContainText('Audio Verified');
+
+    // 3. Reload browser and confirm saved history & earned audio achievement persist from backend
+    await page.reload();
+    await expect(page.getByTestId('hero-signed-in-bar')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('saved-sessions-history')).toContainText('2 Saved', {
+      timeout: 10_000,
+    });
+    await expect(page.getByTestId('saved-sessions-history')).toContainText('Audio Verified');
+    await expect(page.getByTestId('achievement-rule-audio_podium_verified')).toContainText('Earned');
+
+    const axeResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(axeResults.violations).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
 });

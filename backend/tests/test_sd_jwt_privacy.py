@@ -349,10 +349,11 @@ async def test_negative_security_zero_demerit_leakage_in_logs_errors_and_fronten
         json={
             "topic": "Privacy audit pitch",
             "transcript": (
-                "Clear speech builds recruiter confidence with selective disclosure "
-                "cryptography while hiding private coaching feedback safely."
+                "First, clear structured speech builds immediate recruiter confidence because "
+                "selective disclosure cryptography proves verified fluency metrics while "
+                "shielding every private coaching note safely behind salted digests."
             ),
-            "duration_seconds": 8.0,
+            "duration_seconds": 12.0,
         },
         headers=ctx["headers"],
     )
