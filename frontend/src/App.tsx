@@ -11,6 +11,8 @@ import { useLenisSmoothScroll } from './hooks/useLenisSmoothScroll';
 import {
   ApiRequestError,
   fetchCurrentUser,
+  fetchMyAchievements,
+  fetchMySpeakingSessions,
   fetchMyStudentState,
   hasActiveCsrfCookie,
   loginUser,
@@ -26,6 +28,8 @@ import type {
   AuthUserResponse,
   CircleId,
   FluencyTier,
+  SpeakerSessionDetailResponse,
+  StudentAchievementsResponse,
   StudentPublicStateResponse,
   VerifiedPassportSnapshot,
 } from './types/passport';
@@ -41,6 +45,8 @@ export function App(): ReactNode {
   const [streakCount, setStreakCount] = useState<number>(0);
   const [streakPaused, setStreakPaused] = useState<boolean>(false);
   const [appreciationPoints, setAppreciationPoints] = useState<number>(0);
+  const [savedSessions, setSavedSessions] = useState<readonly SpeakerSessionDetailResponse[]>([]);
+  const [achievements, setAchievements] = useState<StudentAchievementsResponse | null>(null);
   const [verifiedPassport, setVerifiedPassport] = useState<VerifiedPassportSnapshot | null>(null);
   const [passportDirty, setPassportDirty] = useState<boolean>(false);
   const mutationQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -61,6 +67,8 @@ export function App(): ReactNode {
     setStreakCount(0);
     setStreakPaused(false);
     setAppreciationPoints(0);
+    setSavedSessions([]);
+    setAchievements(null);
     setVerifiedPassport(null);
     setPassportDirty(false);
   };
@@ -74,9 +82,15 @@ export function App(): ReactNode {
     setAppreciationPoints(state.appreciation_points);
   };
 
-  const refreshMyStudentState = async (): Promise<void> => {
-    const state = await fetchMyStudentState();
+  const refreshStudentWorkspace = async (): Promise<void> => {
+    const [state, sessionsResp, achievementsResp] = await Promise.all([
+      fetchMyStudentState(),
+      fetchMySpeakingSessions(10),
+      fetchMyAchievements(),
+    ]);
     applyStudentState(state);
+    setSavedSessions(sessionsResp.sessions);
+    setAchievements(achievementsResp);
   };
 
   // Hydrate an existing authenticated server-side session across page reloads
@@ -94,9 +108,15 @@ export function App(): ReactNode {
         }
         setCurrentUser(user);
         if (user.role === 'student') {
-          const studentState = await fetchMyStudentState();
+          const [studentState, sessionsResp, achievementsResp] = await Promise.all([
+            fetchMyStudentState(),
+            fetchMySpeakingSessions(10),
+            fetchMyAchievements(),
+          ]);
           if (!isAborted()) {
             applyStudentState(studentState);
+            setSavedSessions(sessionsResp.sessions);
+            setAchievements(achievementsResp);
           }
         }
       })
@@ -119,7 +139,7 @@ export function App(): ReactNode {
       const session = await registerStudent(payload);
       setCurrentUser(session.user);
       setVerifiedPassport(null);
-      await refreshMyStudentState();
+      await refreshStudentWorkspace();
     } catch (error) {
       setAuthError(
         error instanceof ApiRequestError
@@ -139,7 +159,7 @@ export function App(): ReactNode {
       setCurrentUser(session.user);
       setVerifiedPassport(null);
       if (session.user.role === 'student') {
-        await refreshMyStudentState();
+        await refreshStudentWorkspace();
       }
     } catch (error) {
       setAuthError(
@@ -182,7 +202,7 @@ export function App(): ReactNode {
         const persisted = await updateMyCircle(circleId, action);
         applyStudentState(persisted);
       } catch {
-        await refreshMyStudentState().catch(() => undefined);
+        await refreshStudentWorkspace().catch(() => undefined);
       }
     });
   };
@@ -198,7 +218,7 @@ export function App(): ReactNode {
         const persisted = await pauseMyStreak();
         applyStudentState(persisted);
       } catch {
-        await refreshMyStudentState().catch(() => undefined);
+        await refreshStudentWorkspace().catch(() => undefined);
       }
     });
   };
@@ -206,7 +226,7 @@ export function App(): ReactNode {
   const handleSessionCompleted = async (): Promise<void> => {
     setPassportDirty(true);
     try {
-      await refreshMyStudentState();
+      await refreshStudentWorkspace();
     } catch {
       // Keep current metrics visible if refresh is interrupted
     }
@@ -310,6 +330,8 @@ export function App(): ReactNode {
           isAuthenticated={currentUser !== null}
           studentName={activeStudentName}
           motionBudget={motionBudget}
+          savedSessions={savedSessions}
+          achievements={achievements}
           onSessionCompleted={handleSessionCompleted}
           onPassportMinted={handlePassportUpdated}
         />

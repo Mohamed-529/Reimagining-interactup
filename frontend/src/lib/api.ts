@@ -12,6 +12,10 @@ import type {
   SpeakerBadgeMintRequest,
   SpeakerBoothStreamEvent,
   SpeakerBoothStreamRequest,
+  SpeakerSessionDetailResponse,
+  SpeakerSessionListResponse,
+  StudentAchievementsResponse,
+  StudentActivitiesResponse,
   StudentPublicStateResponse,
 } from '../types/passport';
 
@@ -148,6 +152,62 @@ export function fetchMyStudentState(): Promise<StudentPublicStateResponse> {
   return requestJson<StudentPublicStateResponse>('/api/v1/students/me/state', {
     method: 'GET',
   });
+}
+
+export function fetchMySpeakingSessions(limit = 10): Promise<SpeakerSessionListResponse> {
+  return requestJson<SpeakerSessionListResponse>(
+    `/api/v1/speaker-booth/sessions?limit=${String(limit)}`,
+    { method: 'GET' },
+  );
+}
+
+export function fetchMyAchievements(): Promise<StudentAchievementsResponse> {
+  return requestJson<StudentAchievementsResponse>('/api/v1/students/me/achievements', {
+    method: 'GET',
+  });
+}
+
+export function fetchMyActivities(limit = 15): Promise<StudentActivitiesResponse> {
+  return requestJson<StudentActivitiesResponse>(
+    `/api/v1/students/me/activities?limit=${String(limit)}`,
+    { method: 'GET' },
+  );
+}
+
+export async function uploadAudioSpeakerSession(params: {
+  readonly audio: Blob;
+  readonly filename: string;
+  readonly topic: string;
+  readonly durationSeconds: number;
+  readonly fallbackTranscript?: string;
+}): Promise<SpeakerSessionDetailResponse> {
+  const formData = new FormData();
+  formData.append('audio', params.audio, params.filename);
+  formData.append('topic', params.topic);
+  formData.append('duration_seconds', String(Math.max(1.0, Number(params.durationSeconds.toFixed(1)))));
+  if (params.fallbackTranscript !== undefined && params.fallbackTranscript.trim().length > 0) {
+    formData.append('fallback_transcript', params.fallbackTranscript.trim());
+  }
+
+  const headers = new Headers();
+  const csrf = resolveCsrfToken();
+  if (csrf !== null) {
+    headers.set('X-CSRF-Token', csrf);
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/v1/speaker-booth/sessions/audio`, {
+    method: 'POST',
+    credentials: 'include',
+    headers,
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const detail = await parseErrorDetail(response, '/api/v1/speaker-booth/sessions/audio');
+    throw new ApiRequestError(response.status, detail);
+  }
+
+  return (await response.json()) as SpeakerSessionDetailResponse;
 }
 
 export function updateMyCircle(

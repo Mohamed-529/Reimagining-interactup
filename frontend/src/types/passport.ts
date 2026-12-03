@@ -109,6 +109,14 @@ export interface SpeakerBoothStreamRequest {
   readonly duration_seconds: number;
 }
 
+export interface EvidenceCheckResponse {
+  readonly rule_id: string;
+  readonly label: string;
+  readonly passed: boolean;
+  readonly actual: string;
+  readonly requirement: string;
+}
+
 export interface SpeakerBoothStreamEvent {
   readonly event_type: 'chunk_metrics' | 'final_summary';
   readonly chunk_index: number;
@@ -122,6 +130,91 @@ export interface SpeakerBoothStreamEvent {
   readonly actionable_coach_tip: string;
   readonly latency_ms: number;
   readonly session_id?: string | null;
+  readonly pacing_score?: number | null;
+  readonly structure_score?: number | null;
+  readonly vocabulary_diversity?: number | null;
+  readonly evidence_status?: 'verified' | 'needs_practice' | null;
+  readonly qualifies_for_passport?: boolean | null;
+  readonly evidence_checks?: readonly EvidenceCheckResponse[];
+  readonly feedback_strengths?: readonly string[];
+  readonly feedback_improvements?: readonly string[];
+  readonly newly_earned_achievements?: readonly string[];
+}
+
+export interface SpeakerSessionDetailResponse {
+  readonly session_id: string;
+  readonly student_id: string;
+  readonly college_id: string;
+  readonly topic: string;
+  readonly input_mode: string;
+  readonly transcript: string;
+  readonly duration_seconds: number;
+  readonly word_count: number;
+  readonly wpm: number;
+  readonly filler_words: readonly string[];
+  readonly filler_count: number;
+  readonly clarity_score: number;
+  readonly pacing_score: number;
+  readonly structure_score: number;
+  readonly vocabulary_diversity: number;
+  readonly confidence_score: number;
+  readonly confidence_tier: FluencyTier;
+  readonly actionable_coach_tip: string;
+  readonly feedback_strengths: readonly string[];
+  readonly feedback_improvements: readonly string[];
+  readonly evidence_status: 'verified' | 'needs_practice';
+  readonly evidence_checks: readonly EvidenceCheckResponse[];
+  readonly qualifies_for_passport: boolean;
+  readonly stt_provider: string;
+  readonly audio_sha256: string | null;
+  readonly audio_mime_type: string | null;
+  readonly audio_bytes: number | null;
+  readonly latency_ms: number;
+  readonly newly_earned_achievements: readonly string[];
+  readonly created_at: string;
+}
+
+export interface SpeakerSessionListResponse {
+  readonly sessions: readonly SpeakerSessionDetailResponse[];
+}
+
+export interface AchievementRecordResponse {
+  readonly achievement_id: string;
+  readonly rule_code: string;
+  readonly title: string;
+  readonly badge_label: string;
+  readonly status: 'verified';
+  readonly evidence_session_ids: readonly string[];
+  readonly criteria_snapshot: Readonly<Record<string, unknown>>;
+  readonly earned_at: string;
+}
+
+export interface AchievementCatalogItemResponse {
+  readonly rule_code: string;
+  readonly title: string;
+  readonly badge_label: string;
+  readonly description: string;
+  readonly criteria_summary: string;
+  readonly earned: boolean;
+  readonly earned_at: string | null;
+  readonly evidence_session_ids: readonly string[];
+}
+
+export interface StudentAchievementsResponse {
+  readonly earned: readonly AchievementRecordResponse[];
+  readonly catalog: readonly AchievementCatalogItemResponse[];
+}
+
+export interface StudentActivityItemResponse {
+  readonly activity_id: string;
+  readonly activity_type: string;
+  readonly summary: string;
+  readonly metadata: Readonly<Record<string, unknown>>;
+  readonly created_at: string;
+}
+
+export interface StudentActivitiesResponse {
+  readonly activities: readonly StudentActivityItemResponse[];
 }
 
 export interface SpeakerBadgeMintRequest {

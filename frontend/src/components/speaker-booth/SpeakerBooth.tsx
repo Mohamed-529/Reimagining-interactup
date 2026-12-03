@@ -1,14 +1,18 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { SPEAKER_BOOTH_TOPICS } from '../../data/circles';
 import type { MotionBudgetState } from '../../hooks/useBatteryAdaptiveMotion';
 import {
   ApiRequestError,
   mintSpeakerBoothBadge,
   streamSpeakerDiagnostics,
+  uploadAudioSpeakerSession,
   verifyGrowthPassport,
 } from '../../lib/api';
 import type {
+  EvidenceCheckResponse,
   SpeakerBoothStreamEvent,
+  SpeakerSessionDetailResponse,
+  StudentAchievementsResponse,
   VerifiedPassportSnapshot,
 } from '../../types/passport';
 import { SseTelemetryChart } from './SseTelemetryChart';
@@ -46,6 +50,8 @@ interface SpeakerBoothProps {
   readonly isAuthenticated: boolean;
   readonly studentName: string;
   readonly motionBudget: MotionBudgetState;
+  readonly savedSessions: readonly SpeakerSessionDetailResponse[];
+  readonly achievements: StudentAchievementsResponse | null;
   readonly onSessionCompleted: () => Promise<void>;
   readonly onPassportMinted: (snapshot: VerifiedPassportSnapshot) => void;
 }
@@ -54,16 +60,31 @@ type BoothStatus = 'idle' | 'recording' | 'streaming' | 'analyzed' | 'error';
 
 const STATUS_LABELS: Record<BoothStatus, string> = {
   idle: 'Ready to practice',
-  recording: 'Listening to microphone',
-  streaming: 'Analyzing speech',
-  analyzed: 'Coaching ready',
+  recording: 'Recording live audio',
+  streaming: 'Analyzing speech & evidence',
+  analyzed: 'Coaching & evidence ready',
   error: 'Action required',
 };
+
+function selectSupportedAudioMime(): string | undefined {
+  if (typeof MediaRecorder === 'undefined') {
+    return undefined;
+  }
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/ogg;codecs=opus',
+    'audio/mp4',
+  ];
+  return candidates.find((mime) => MediaRecorder.isTypeSupported(mime));
+}
 
 export function SpeakerBooth({
   isAuthenticated,
   studentName,
   motionBudget,
+  savedSessions,
+  achievements,
   onSessionCompleted,
   onPassportMinted,
 }: SpeakerBoothProps): ReactNode {
@@ -72,11 +93,22 @@ export function SpeakerBooth({
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [status, setStatus] = useState<BoothStatus>('idle');
   const [statusNote, setStatusNote] = useState<string>(
-    'Sign in above, pick a speaking scenario, record live or try a guided practice run.',
+    'Sign in above, pick a speaking scenario, record live audio, upload an audio clip, or run a guided rehearsal.',
   );
   const [streamEvents, setStreamEvents] = useState<readonly SpeakerBoothStreamEvent[]>([]);
   const [latestMetrics, setLatestMetrics] = useState<SpeakerBoothStreamEvent | null>(null);
   const [lastSessionId, setLastSessionId] = useState<string | null>(null);
+  const [lastQualifiesForPassport, setLastQualifiesForPassport] = useState<boolean>(false);
+  const [lastEvidenceStatus, setLastEvidenceStatus] = useState<'verified' | 'needs_practice' | null>(
+    null,
+  );
+  const [lastEvidenceChecks, setLastEvidenceChecks] = useState<readonly EvidenceCheckResponse[]>(
+    [],
+  );
+  const [lastStrengths, setLastStrengths] = useState<readonly string[]>([]);
+  const [lastImprovements, setLastImprovements] = useState<readonly string[]>([]);
+  const [lastNewlyEarned, setLastNewlyEarned] = useState<readonly string[]>([]);
+  const [lastAudioVerified, setLastAudioVerified] = useState<boolean>(false);
   const [mintingBadge, setMintingBadge] = useState<boolean>(false);
   const [mintedNotice, setMintedNotice] = useState<string | null>(null);
 
@@ -84,6 +116,8 @@ export function SpeakerBooth({
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const rafIdRef = useRef<number>(0);
   const timerIdRef = useRef<number | null>(null);
@@ -131,7 +165,7 @@ export function SpeakerBooth({
     });
   };
 
-  const stopAudioCapture = (): void => {
+  const stopAudioCapture = async (): Promise<Blob | null> => {
     window.cancelAnimationFrame(rafIdRef.current);
     if (timerIdRef.current !== null) {
       window.clearInterval(timerIdRef.current);
@@ -145,6 +179,28 @@ export function SpeakerBooth({
       }
       recognitionRef.current = null;
     }
+
+    let capturedBlob: Blob | null = null;
+    const recorder = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    if (recorder !== null && recorder.state !== 'inactive') {
+      capturedBlob = await new Promise<Blob | null>((resolve) => {
+        const mimeType = recorder.mimeType || 'audio/webm';
+        recorder.onstop = () => {
+          const chunks = recordedChunksRef.current;
+          recordedChunksRef.current = [];
+          resolve(chunks.length > 0 ? new Blob(chunks, { type: mimeType }) : null);
+        };
+        try {
+          recorder.stop();
+        } catch {
+          resolve(null);
+        }
+      });
+    } else {
+      recordedChunksRef.current = [];
+    }
+
     if (mediaStreamRef.current !== null) {
       mediaStreamRef.current.getTracks().forEach((track) => {
         track.stop();
@@ -156,6 +212,7 @@ export function SpeakerBooth({
       audioContextRef.current = null;
     }
     analyserRef.current = null;
+    return capturedBlob;
   };
 
   useEffect(() => {
@@ -166,7 +223,7 @@ export function SpeakerBooth({
     drawWaveformBars(baseline, '#38bdf8');
 
     return () => {
-      stopAudioCapture();
+      void stopAudioCapture();
       abortControllerRef.current?.abort();
     };
   }, []);
@@ -174,9 +231,110 @@ export function SpeakerBooth({
   useEffect(() => {
     if (!isAuthenticated) {
       setLastSessionId(null);
+      setLastQualifiesForPassport(false);
+      setLastEvidenceStatus(null);
+      setLastEvidenceChecks([]);
+      setLastStrengths([]);
+      setLastImprovements([]);
+      setLastNewlyEarned([]);
+      setLastAudioVerified(false);
       setMintedNotice(null);
     }
   }, [isAuthenticated]);
+
+  const applySessionDetailToHud = (detail: SpeakerSessionDetailResponse): void => {
+    const syntheticEvent: SpeakerBoothStreamEvent = {
+      event_type: 'final_summary',
+      chunk_index: 1,
+      total_chunks: 1,
+      wpm: detail.wpm,
+      filler_words: [...detail.filler_words],
+      filler_count: detail.filler_count,
+      clarity_score: detail.clarity_score,
+      confidence_score: detail.confidence_score,
+      confidence_tier: detail.confidence_tier,
+      actionable_coach_tip: detail.actionable_coach_tip,
+      latency_ms: detail.latency_ms,
+      session_id: detail.session_id,
+      pacing_score: detail.pacing_score,
+      structure_score: detail.structure_score,
+      vocabulary_diversity: detail.vocabulary_diversity,
+      evidence_status: detail.evidence_status,
+      qualifies_for_passport: detail.qualifies_for_passport,
+      evidence_checks: detail.evidence_checks,
+      feedback_strengths: detail.feedback_strengths,
+      feedback_improvements: detail.feedback_improvements,
+      newly_earned_achievements: detail.newly_earned_achievements,
+    };
+    setTranscript(detail.transcript);
+    setStreamEvents([syntheticEvent]);
+    setLatestMetrics(syntheticEvent);
+    setLastSessionId(detail.session_id);
+    setLastEvidenceStatus(detail.evidence_status);
+    setLastQualifiesForPassport(detail.qualifies_for_passport);
+    setLastEvidenceChecks(detail.evidence_checks);
+    setLastStrengths(detail.feedback_strengths);
+    setLastImprovements(detail.feedback_improvements);
+    setLastNewlyEarned(detail.newly_earned_achievements);
+    setLastAudioVerified(detail.audio_sha256 !== null);
+    setStatus('analyzed');
+
+    if (detail.qualifies_for_passport) {
+      setStatusNote(
+        `Audio session verified (${detail.confidence_tier} · ${String(detail.clarity_score)}% clarity). Ready to save to your Growth Passport.`,
+      );
+    } else {
+      setStatusNote(
+        'Audio session saved as Needs Practice. Pass all 5 evidence checks below to unlock passport badges.',
+      );
+    }
+  };
+
+  const submitAudioUpload = async (
+    audioBlob: Blob,
+    filename: string,
+    durationSec: number,
+    fallbackText?: string,
+  ): Promise<void> => {
+    if (!isAuthenticated || currentTopic === undefined) {
+      setStatus('error');
+      setStatusNote('Sign in or create a free student account above before uploading audio.');
+      return;
+    }
+
+    setStatus('streaming');
+    setMintedNotice(null);
+    setLastSessionId(null);
+    setLastQualifiesForPassport(false);
+    setStatusNote('Verifying audio integrity, transcribing speech, and running evidence checks...');
+
+    const simulatedBars = Array.from({ length: 28 }, (_, idx) => {
+      const norm = idx / 27;
+      return 0.28 + Math.sin(norm * Math.PI) * 0.55;
+    });
+    drawWaveformBars(simulatedBars, '#34d399');
+
+    try {
+      const detail = await uploadAudioSpeakerSession({
+        audio: audioBlob,
+        filename,
+        topic: currentTopic.prompt,
+        durationSeconds: durationSec,
+        ...(fallbackText !== undefined && fallbackText.trim().length > 0
+          ? { fallbackTranscript: fallbackText.trim() }
+          : {}),
+      });
+      applySessionDetailToHud(detail);
+      await onSessionCompleted();
+    } catch (error) {
+      setStatus('error');
+      if (error instanceof ApiRequestError) {
+        setStatusNote(error.detail);
+      } else {
+        setStatusNote('Could not process audio upload right now. Please try again.');
+      }
+    }
+  };
 
   const runSseAnalysis = async (
     topicPrompt: string,
@@ -198,8 +356,13 @@ export function SpeakerBooth({
     setStatus('streaming');
     setMintedNotice(null);
     setLastSessionId(null);
+    setLastQualifiesForPassport(false);
+    setLastEvidenceStatus(null);
+    setLastEvidenceChecks([]);
+    setLastNewlyEarned([]);
+    setLastAudioVerified(false);
     setStreamEvents([]);
-    setStatusNote('Analyzing pacing, filler words, and clarity in real time...');
+    setStatusNote('Analyzing pacing, filler words, structure, and evidence checks in real time...');
 
     const simulatedBars = Array.from({ length: 28 }, (_, idx) => {
       const norm = idx / 27;
@@ -223,10 +386,23 @@ export function SpeakerBooth({
 
       setLatestMetrics(finalEvent);
       setLastSessionId(finalEvent.session_id ?? null);
+      setLastEvidenceStatus(finalEvent.evidence_status ?? null);
+      setLastQualifiesForPassport(finalEvent.qualifies_for_passport === true);
+      setLastEvidenceChecks(finalEvent.evidence_checks ?? []);
+      setLastStrengths(finalEvent.feedback_strengths ?? []);
+      setLastImprovements(finalEvent.feedback_improvements ?? []);
+      setLastNewlyEarned(finalEvent.newly_earned_achievements ?? []);
       setStatus('analyzed');
-      setStatusNote(
-        `Analysis complete in ${String(finalEvent.latency_ms)}ms · ${finalEvent.confidence_tier} delivery verified and saved to your session history.`,
-      );
+
+      if (finalEvent.qualifies_for_passport === true) {
+        setStatusNote(
+          `Verified in ${String(finalEvent.latency_ms)}ms · ${finalEvent.confidence_tier} delivery passed all 5 evidence checks and saved to your session history.`,
+        );
+      } else {
+        setStatusNote(
+          'Session saved as Needs Practice. Review the failed evidence checks below before minting a Growth Passport badge.',
+        );
+      }
       await onSessionCompleted();
     } catch (error) {
       if (controller.signal.aborted) {
@@ -251,15 +427,17 @@ export function SpeakerBooth({
     }
 
     if (status === 'recording') {
-      stopAudioCapture();
+      const capturedAudio = await stopAudioCapture();
       const spoken = transcript.trim();
       const duration = Math.max(2.0, elapsedSeconds);
-      if (spoken.length >= 5 && currentTopic !== undefined) {
+      if (capturedAudio !== null && capturedAudio.size > 0) {
+        await submitAudioUpload(capturedAudio, 'live-recording.webm', duration, spoken);
+      } else if (spoken.length >= 5 && currentTopic !== undefined) {
         await runSseAnalysis(currentTopic.prompt, spoken, duration);
       } else {
         setStatus('idle');
         setStatusNote(
-          'Recording stopped. Type or speak at least one sentence, or use Run Guided Practice Demo.',
+          'Recording stopped. Speak at least one full sentence, upload an audio clip, or use Run Guided Practice Demo.',
         );
       }
       return;
@@ -276,6 +454,21 @@ export function SpeakerBooth({
       mediaStreamRef.current = stream;
       audioContextRef.current = context;
       analyserRef.current = analyser;
+      recordedChunksRef.current = [];
+
+      // Real browser MediaRecorder audio capture
+      if (typeof MediaRecorder !== 'undefined') {
+        const mime = selectSupportedAudioMime();
+        const recorder =
+          mime !== undefined ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        recorder.ondataavailable = (event: BlobEvent) => {
+          if (event.data.size > 0) {
+            recordedChunksRef.current.push(event.data);
+          }
+        };
+        recorder.start(250);
+        mediaRecorderRef.current = recorder;
+      }
 
       const win = window as WindowWithSpeechRecognition;
       const SpeechCtor = win.SpeechRecognition ?? win.webkitSpeechRecognition;
@@ -295,7 +488,7 @@ export function SpeakerBooth({
           setTranscript(collected.join(' ').trim());
         };
         recognition.onerror = () => {
-          // Allow manual transcript fallback cleanly
+          // Allow audio-first upload or manual transcript fallback cleanly
         };
         recognition.start();
         recognitionRef.current = recognition;
@@ -303,14 +496,16 @@ export function SpeakerBooth({
 
       setStatus('recording');
       setElapsedSeconds(0);
-      setStatusNote('Live 30s booth active — speak clearly, then click Stop & Analyze.');
+      setStatusNote(
+        'Recording live audio — speak clearly for at least 5 seconds, then click Stop & Analyze Mic.',
+      );
 
       const startedAt = performance.now();
       timerIdRef.current = window.setInterval(() => {
         const sec = Math.min(30, (performance.now() - startedAt) / 1000);
         setElapsedSeconds(sec);
         if (sec >= 30) {
-          stopAudioCapture();
+          void stopAudioCapture();
           setStatus('idle');
         }
       }, 120);
@@ -331,16 +526,27 @@ export function SpeakerBooth({
     } catch {
       setStatus('error');
       setStatusNote(
-        'Microphone permission denied or hardware missing. Click Run Guided Practice Demo to test the live flow.',
+        'Microphone permission denied or hardware missing. Upload an audio clip or click Run Guided Practice Demo.',
       );
     }
+  };
+
+  const handleAudioFileSelected = (event: ChangeEvent<HTMLInputElement>): void => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file === undefined) {
+      return;
+    }
+    const duration = elapsedSeconds >= 5 ? elapsedSeconds : 18.0;
+    const companionText = transcript.trim().length >= 5 ? transcript.trim() : undefined;
+    void submitAudioUpload(file, file.name, duration, companionText);
   };
 
   const handleSimulatedPitchDemo = async (): Promise<void> => {
     if (currentTopic === undefined) {
       return;
     }
-    stopAudioCapture();
+    await stopAudioCapture();
     setTranscript(currentTopic.simulatedTranscript);
     setElapsedSeconds(currentTopic.simulatedDurationSeconds);
     await runSseAnalysis(
@@ -365,7 +571,7 @@ export function SpeakerBooth({
   };
 
   const handleMintBadge = async (): Promise<void> => {
-    if (!isAuthenticated || latestMetrics === null || lastSessionId === null) {
+    if (!isAuthenticated || !lastQualifiesForPassport || lastSessionId === null) {
       return;
     }
     setMintingBadge(true);
@@ -376,12 +582,15 @@ export function SpeakerBooth({
       const issued = await mintSpeakerBoothBadge({ session_id: lastSessionId });
       const verified = await verifyGrowthPassport(issued.public_presentation_token);
       onPassportMinted({ issued, verified, source: 'speaker-booth' });
+      await onSessionCompleted();
       setMintedNotice(
         `Verified ${issued.fluency_tier} speaking badge saved directly to ${safeAlias}'s Growth Passport below.`,
       );
-    } catch {
+    } catch (error) {
       setMintedNotice(
-        'Could not save badge right now. Complete a verified speaking session and retry.',
+        error instanceof ApiRequestError
+          ? error.detail
+          : 'Could not save badge right now. Complete a verified speaking session and retry.',
       );
     } finally {
       setMintingBadge(false);
@@ -399,6 +608,8 @@ export function SpeakerBooth({
   };
 
   const remainingSeconds = Math.max(0, 30 - elapsedSeconds);
+  const earnedCount = achievements?.earned.length ?? 0;
+  const totalRulesCount = achievements?.catalog.length ?? 5;
 
   return (
     <section
@@ -413,8 +624,9 @@ export function SpeakerBooth({
             30-Second Speaking Studio
           </h2>
           <p className="section-subtitle">
-            Choose a speaking scenario, record with your microphone or run a guided practice
-            rehearsal, and save your verified speaking badge straight to your Growth Passport.
+            Record real audio with your microphone, upload an audio clip, or run a guided practice
+            rehearsal—every session is evaluated against 5 transparent evidence checks before
+            unlocking verified badges.
           </p>
         </div>
 
@@ -474,7 +686,7 @@ export function SpeakerBooth({
               aria-label="Live voice waveform visualizer"
             />
             <div className="booth-waveform-meta">
-              <span>Live Microphone &amp; Studio Preview</span>
+              <span>Live Microphone &amp; Audio Studio</span>
               <span>{STATUS_LABELS[status]}</span>
             </div>
           </div>
@@ -505,9 +717,26 @@ export function SpeakerBooth({
               {status === 'recording' ? 'Stop & Analyze Mic' : 'Start Live 30s Mic'}
             </button>
 
+            <label
+              htmlFor="booth-audio-upload-input"
+              className="btn btn-secondary audio-upload-label"
+            >
+              Upload Audio Clip
+              <input
+                id="booth-audio-upload-input"
+                type="file"
+                accept="audio/wav,audio/webm,audio/ogg,audio/mpeg,audio/mp4"
+                className="sr-only"
+                data-testid="audio-upload-input"
+                disabled={status === 'streaming' || !isAuthenticated}
+                onChange={handleAudioFileSelected}
+              />
+            </label>
+
             <button
               type="button"
               className="btn btn-secondary"
+              data-testid="analyze-transcript-button"
               disabled={status === 'streaming' || transcript.trim().length < 5}
               onClick={() => {
                 void handleAnalyzeCustomTranscript();
@@ -523,10 +752,11 @@ export function SpeakerBooth({
             </label>
             <textarea
               id="booth-transcript-input"
+              data-testid="booth-transcript-input"
               className="booth-textarea"
               rows={4}
               value={transcript}
-              placeholder="Choose a scenario and click 'Run Guided Practice Demo', or speak / type your pitch here..."
+              placeholder="Choose a scenario and click 'Run Guided Practice Demo', record with your mic, upload an audio clip, or type your pitch here..."
               onChange={(event) => {
                 setTranscript(event.target.value);
               }}
@@ -538,10 +768,10 @@ export function SpeakerBooth({
           </p>
         </div>
 
-        {/* Live Coaching Feedback Panel */}
+        {/* Live Coaching & Evidence Verification HUD */}
         <aside className="booth-hud-col" aria-label="Live speaking coaching feedback">
           <div className="booth-hud-header">
-            <h3 className="claim-card-title">Live Coaching Feedback</h3>
+            <h3 className="claim-card-title">Live Coaching &amp; Evidence Audit</h3>
             <span className="badge badge-verified" data-testid="booth-tier-badge">
               {latestMetrics !== null ? latestMetrics.confidence_tier : 'Standby'}
             </span>
@@ -561,15 +791,17 @@ export function SpeakerBooth({
               </span>
             </div>
             <div className="booth-kpi-cell">
-              <span className="metric-label">Confidence</span>
-              <span className="metric-value" data-testid="booth-confidence-value">
-                {latestMetrics !== null ? `${String(latestMetrics.confidence_score)}/100` : '—'}
+              <span className="metric-label">Structure</span>
+              <span className="metric-value" data-testid="booth-structure-value">
+                {latestMetrics !== null && typeof latestMetrics.structure_score === 'number'
+                  ? `${String(latestMetrics.structure_score)}/100`
+                  : '—'}
               </span>
             </div>
             <div className="booth-kpi-cell">
-              <span className="metric-label">Response Time</span>
-              <span className="metric-value" data-testid="booth-latency-value">
-                {latestMetrics !== null ? `${String(latestMetrics.latency_ms)} ms` : '—'}
+              <span className="metric-label">Confidence</span>
+              <span className="metric-value" data-testid="booth-confidence-value">
+                {latestMetrics !== null ? `${String(latestMetrics.confidence_score)}/100` : '—'}
               </span>
             </div>
           </div>
@@ -601,9 +833,71 @@ export function SpeakerBooth({
             <p className="booth-coach-tip" data-testid="booth-coach-tip">
               {latestMetrics !== null
                 ? latestMetrics.actionable_coach_tip
-                : 'Complete a speaking run to receive tailored pacing and clarity feedback.'}
+                : 'Complete a speaking run to receive tailored pacing, clarity, and structure feedback.'}
             </p>
           </div>
+
+          {lastEvidenceChecks.length > 0 && (
+            <div className="booth-detail-row" data-testid="evidence-checklist">
+              <div className="evidence-header-row">
+                <span className="metric-label">Evidence Verification Checks</span>
+                <span
+                  className={
+                    lastEvidenceStatus === 'verified' ? 'badge badge-verified' : 'badge badge-redacted'
+                  }
+                  data-testid="evidence-verdict-badge"
+                >
+                  {lastEvidenceStatus === 'verified'
+                    ? lastAudioVerified
+                      ? 'Verified · Audio Provenance'
+                      : 'Verified · Passport Eligible'
+                    : 'Needs Practice'}
+                </span>
+              </div>
+              <ul className="evidence-check-list">
+                {lastEvidenceChecks.map((check) => (
+                  <li key={check.rule_id} className="evidence-check-item">
+                    <span className={check.passed ? 'evidence-pass' : 'evidence-fail'}>
+                      {check.passed ? 'PASS' : 'FAIL'}
+                    </span>
+                    <span className="evidence-label">{check.label}</span>
+                    <span className="evidence-actual">
+                      {check.actual} ({check.requirement})
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {(lastStrengths.length > 0 || lastImprovements.length > 0) && (
+            <div className="booth-detail-row" data-testid="coaching-breakdown">
+              <span className="metric-label">Strengths &amp; Next Drill</span>
+              <ul className="coaching-notes-list">
+                {lastStrengths.slice(0, 2).map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+                {lastImprovements.slice(0, 1).map((item) => (
+                  <li key={item} className="coaching-drill-item">
+                    Drill: {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {lastNewlyEarned.length > 0 && (
+            <div className="booth-detail-row" data-testid="newly-earned-achievements">
+              <span className="metric-label">Unlocked Verified Achievements</span>
+              <div className="booth-filler-chips">
+                {lastNewlyEarned.map((badge) => (
+                  <span key={badge} className="badge badge-verified">
+                    {badge}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {streamEvents.length > 0 && (
             <div className="booth-detail-row" data-testid="booth-sse-log">
@@ -634,7 +928,12 @@ export function SpeakerBooth({
               type="button"
               className="btn btn-primary"
               data-testid="mint-badge-button"
-              disabled={!isAuthenticated || lastSessionId === null || mintingBadge}
+              disabled={
+                !isAuthenticated ||
+                lastSessionId === null ||
+                !lastQualifiesForPassport ||
+                mintingBadge
+              }
               onClick={() => {
                 void handleMintBadge();
               }}
@@ -652,6 +951,80 @@ export function SpeakerBooth({
           )}
         </aside>
       </div>
+
+      {/* Phase 2 Persisted Practice History & Verified Achievements */}
+      {isAuthenticated && (
+        <div className="booth-history-grid">
+          <div className="history-panel" data-testid="saved-sessions-history">
+            <div className="history-panel-header">
+              <h3 className="claim-card-title">Saved Practice History</h3>
+              <span className="badge badge-cyan">
+                {String(savedSessions.length)} Saved
+              </span>
+            </div>
+
+            {savedSessions.length === 0 ? (
+              <p className="history-empty-note">
+                No saved practice sessions yet. Complete your first speaking run above to build your
+                verified history.
+              </p>
+            ) : (
+              <ul className="session-history-list">
+                {savedSessions.slice(0, 5).map((session) => (
+                  <li key={session.session_id} className="session-history-item">
+                    <div className="session-history-top">
+                      <strong className="session-history-topic">{session.topic}</strong>
+                      <span
+                        className={
+                          session.evidence_status === 'verified'
+                            ? 'badge badge-verified'
+                            : 'badge badge-redacted'
+                        }
+                      >
+                        {session.evidence_status === 'verified' ? 'Verified' : 'Needs Practice'}
+                      </span>
+                    </div>
+                    <div className="session-history-meta">
+                      <span>{session.confidence_tier}</span>
+                      <span>{String(session.wpm)} WPM</span>
+                      <span>{String(session.clarity_score)}% clarity</span>
+                      <span>{String(session.structure_score)}/100 structure</span>
+                      {session.audio_sha256 !== null && <span>Audio Verified</span>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="history-panel" data-testid="student-achievements-panel">
+            <div className="history-panel-header">
+              <h3 className="claim-card-title">Verified Achievements</h3>
+              <span className="badge badge-verified" data-testid="earned-achievements-count">
+                {String(earnedCount)} / {String(totalRulesCount)} Earned
+              </span>
+            </div>
+
+            <ul className="achievement-list">
+              {(achievements?.catalog ?? []).map((rule) => (
+                <li
+                  key={rule.rule_code}
+                  className={`achievement-item${rule.earned ? ' achievement-item-earned' : ''}`}
+                  data-testid={`achievement-rule-${rule.rule_code}`}
+                >
+                  <div className="session-history-top">
+                    <strong className="achievement-title">{rule.badge_label}</strong>
+                    <span className={rule.earned ? 'badge badge-verified' : 'badge badge-cyan'}>
+                      {rule.earned ? 'Earned' : 'Locked'}
+                    </span>
+                  </div>
+                  <p className="achievement-criteria">{rule.criteria_summary}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
