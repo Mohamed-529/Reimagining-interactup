@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 
 import pytest
 from httpx import AsyncClient
@@ -12,13 +13,17 @@ from app.core.security import (
     GrowthPassportAuthority,
     PassportVerificationError,
     decode_jwt_segment_unverified,
+    passport_authority,
 )
+from app.db.mongodb import mongo_manager
 from app.schemas.passport import PassportIssueRequest
+from tests.auth_helpers import register_student_session, seed_role_session
 
 
 def _sample_student_payload() -> PassportIssueRequest:
     return PassportIssueRequest(
         student_id="stu_ananya_2026",
+        college_id="col_independent",
         display_alias="Ananya K.",
         fluency_tier="Keynote",
         streak_count=42,
@@ -61,6 +66,7 @@ def test_public_growth_passport_reveals_fluency_and_streak_while_hiding_demerits
     verified = authority.verify_presentation(public_token)
     assert verified["verified"] is True
     assert verified["subject"] == "stu_ananya_2026"
+    assert verified["college_id"] == "col_independent"
     assert verified["disclosed_claims"]["fluency_tier"] == "Keynote"
     assert verified["disclosed_claims"]["streak_count"] == 42
     assert verified["disclosed_claims"]["appreciation_points"] == 1280
@@ -144,28 +150,32 @@ def test_tampered_sd_jwt_payload_fails_cryptographic_verification() -> None:
 
 
 @pytest.mark.asyncio
-async def test_api_end_to_end_passport_privacy_and_httponly_cookie(
+async def test_api_end_to_end_passport_privacy_and_httponly_auth_session(
     async_client: AsyncClient,
 ) -> None:
-    """Verify full HTTP flow: issue (HttpOnly cookie) -> recruiter verify -> zero private leaks."""
-    payload = _sample_student_payload().model_dump()
-    issue_resp = await async_client.post("/api/v1/passport/issue", json=payload)
-    assert issue_resp.status_code == 201
+    """Verify full authenticated HTTP flow: register -> mint -> recruiter verify -> zero leaks."""
+    ctx = await seed_role_session(
+        async_client,
+        role="student",
+        email="ananya.private.pii@campus.edu",
+        display_alias="Ananya K.",
+        private_demerit_points=7,
+        private_demerit_notes=["Confidential coaching note: missed Week 2 reflection"],
+    )
 
-    # Verify hardened HttpOnly + Secure + SameSite cookie (no localStorage token leakage)
-    set_cookie_header = issue_resp.headers.get("set-cookie", "")
-    assert "interactup_passport_session=" in set_cookie_header
-    assert "httponly" in set_cookie_header.lower()
-    assert "secure" in set_cookie_header.lower()
-    assert "samesite=lax" in set_cookie_header.lower()
+    mint_resp = await async_client.post(
+        "/api/v1/students/me/passport/mint",
+        headers=ctx["headers"],
+    )
+    assert mint_resp.status_code == 201
 
     # Verify security response headers
-    assert issue_resp.headers.get("x-content-type-options") == "nosniff"
-    assert issue_resp.headers.get("x-frame-options") == "DENY"
+    assert mint_resp.headers.get("x-content-type-options") == "nosniff"
+    assert mint_resp.headers.get("x-frame-options") == "DENY"
 
-    issued = issue_resp.json()
-    public_token: str = issued["public_presentation_token"]
-    full_sd_jwt: str = issued["full_sd_jwt"]
+    minted = mint_resp.json()
+    public_token: str = minted["public_presentation_token"]
+    passport_id: str = minted["passport_id"]
 
     # Recruiter verifies public presentation token
     verify_resp = await async_client.post(
@@ -175,15 +185,18 @@ async def test_api_end_to_end_passport_privacy_and_httponly_cookie(
     assert verify_resp.status_code == 200
     verified = verify_resp.json()
     assert verified["verified"] is True
-    assert verified["disclosed_claims"]["fluency_tier"] == "Keynote"
-    assert verified["disclosed_claims"]["streak_count"] == 42
+    assert verified["passport_id"] == passport_id
+    assert verified["disclosed_claims"]["fluency_tier"] == "Foundations"
+    assert verified["disclosed_claims"]["streak_count"] == 0
     assert "private_demerit_points" not in verified["disclosed_claims"]
     assert "private_email" not in verified["disclosed_claims"]
 
-    # Even if someone submits the raw full holder SD-JWT to the recruiter verifier, it is rejected
+    # Even if someone extracts the sealed full SD-JWT from DB and submits it to verifier -> 401
+    stored = await mongo_manager.get_passport_record(passport_id)
+    assert stored is not None
     raw_holder_verify = await async_client.post(
         "/api/v1/passport/verify",
-        json={"presentation_token": full_sd_jwt},
+        json={"presentation_token": stored["issuer_credential"]},
     )
     assert raw_holder_verify.status_code == 401
 
@@ -201,27 +214,41 @@ async def test_api_rejects_private_claim_presentation_and_strict_schema_violatio
     async_client: AsyncClient,
 ) -> None:
     """Pydantic v2 strict mode rejects unknown fields, type coercion, and private claim requests."""
-    payload = _sample_student_payload().model_dump()
-    issue_resp = await async_client.post("/api/v1/passport/issue", json=payload)
-    full_sd_jwt: str = issue_resp.json()["full_sd_jwt"]
+    ctx = await register_student_session(
+        async_client,
+        email="strict.schema@campus.edu",
+        display_alias="Strict Schema",
+    )
+    mint_resp = await async_client.post(
+        "/api/v1/students/me/passport/mint",
+        headers=ctx["headers"],
+    )
+    passport_id: str = mint_resp.json()["passport_id"]
 
     # Attempting to disclose private_demerit_points fails strict Literal validation (422)
     leak_attempt = await async_client.post(
         "/api/v1/passport/present",
         json={
-            "full_sd_jwt": full_sd_jwt,
+            "passport_id": passport_id,
             "disclose_claims": ["fluency_tier", "private_demerit_points"],
         },
+        headers=ctx["headers"],
     )
     assert leak_attempt.status_code == 422
 
-    # Strict Pydantic v2 rejects implicit str->int coercion and undeclared extra fields
-    coercion_attempt = {**payload, "streak_count": "42"}
-    coercion_resp = await async_client.post("/api/v1/passport/issue", json=coercion_attempt)
+    # Strict Pydantic v2 rejects implicit coercion & undeclared extra fields
+    coercion_resp = await async_client.post(
+        "/api/v1/speaker-booth/analyze",
+        json={"transcript_chunk": "hello world", "elapsed_seconds": "5.0"},
+        headers=ctx["headers"],
+    )
     assert coercion_resp.status_code == 422
 
-    extra_field_attempt = {**payload, "is_admin": True}
-    extra_resp = await async_client.post("/api/v1/passport/issue", json=extra_field_attempt)
+    extra_resp = await async_client.post(
+        "/api/v1/students/me/circles",
+        json={"circle_id": "fluency-debates", "action": "join", "is_admin": True},
+        headers=ctx["headers"],
+    )
     assert extra_resp.status_code == 422
 
 
@@ -253,7 +280,12 @@ async def test_cors_allows_configured_vercel_origin_and_blocks_untrusted_origin(
 
 @pytest.mark.asyncio
 async def test_speaker_booth_enforces_slowapi_rate_limit(async_client: AsyncClient) -> None:
-    """Verify SlowAPI enforces rate limiting on the AI Speaker Booth endpoint."""
+    """Verify SlowAPI enforces rate limiting on the authenticated AI Speaker Booth endpoint."""
+    ctx = await register_student_session(
+        async_client,
+        email="ratelimit.booth@campus.edu",
+        display_alias="Rate Limit",
+    )
     sample_body = {
         "transcript_chunk": (
             "Our platform helps students build verifiable speaking fluency quickly."
@@ -262,7 +294,11 @@ async def test_speaker_booth_enforces_slowapi_rate_limit(async_client: AsyncClie
     }
     statuses: list[int] = []
     for _ in range(11):
-        resp = await async_client.post("/api/v1/speaker-booth/analyze", json=sample_body)
+        resp = await async_client.post(
+            "/api/v1/speaker-booth/analyze",
+            json=sample_body,
+            headers=ctx["headers"],
+        )
         statuses.append(resp.status_code)
 
     assert statuses[:10] == [200] * 10
@@ -275,54 +311,71 @@ async def test_negative_security_zero_demerit_leakage_in_logs_errors_and_fronten
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Negative security audit: private demerits NEVER leak into logs, 422s, or public APIs."""
-    import logging
-
     caplog.set_level(logging.DEBUG)
-    student_id = "stu_privacy_audit"
+    private_email = "stu_privacy_audit.private.pii@campus.edu"
+    ctx = await seed_role_session(
+        async_client,
+        role="student",
+        email=private_email,
+        display_alias="Audit Student",
+        private_demerit_points=7,
+        private_demerit_notes=[
+            "Confidential coaching note: missed Week 2 reflection",
+            "Internal mentor flag: paced above 185 WPM during initial warmup",
+        ],
+    )
     secret_fragments = (
         "private_demerit_points",
         "private_demerit_notes",
         "private_email",
         "confidential coaching note",
         "internal mentor flag",
-        f"{student_id}.private.pii@campus.edu",
+        private_email,
     )
 
     # 1. Exercise every browser-facing endpoint and inspect every byte of HTTP responses
-    state_resp = await async_client.get(f"/api/v1/students/{student_id}/state")
+    state_resp = await async_client.get("/api/v1/students/me/state")
     circle_resp = await async_client.post(
-        f"/api/v1/students/{student_id}/circles",
+        "/api/v1/students/me/circles",
         json={"circle_id": "wellness-circles", "action": "join"},
+        headers=ctx["headers"],
     )
     streak_resp = await async_client.post(
-        f"/api/v1/students/{student_id}/streak",
-        json={"outcome": "loss"},
+        "/api/v1/students/me/streak/pause",
+        headers=ctx["headers"],
     )
     sse_resp = await async_client.post(
         "/api/v1/speaker-booth/analyze-stream",
         json={
-            "student_id": student_id,
-            "display_alias": "Ananya K.",
             "topic": "Privacy audit pitch",
-            "transcript": "Clear speech builds recruiter confidence with selective disclosure.",
-            "duration_seconds": 6.0,
+            "transcript": (
+                "Clear speech builds recruiter confidence with selective disclosure "
+                "cryptography while hiding private coaching feedback safely."
+            ),
+            "duration_seconds": 8.0,
         },
+        headers=ctx["headers"],
     )
-    mint_resp = await async_client.post(f"/api/v1/students/{student_id}/passport/mint")
+    assert sse_resp.status_code == 200
+    sessions = await mongo_manager.list_speaker_sessions(ctx["student_id"])
+    assert len(sessions) == 1
+    session_id = str(sessions[0]["session_id"])
+
+    mint_resp = await async_client.post(
+        "/api/v1/students/me/passport/mint",
+        headers=ctx["headers"],
+    )
     assert mint_resp.status_code == 201
     public_token: str = mint_resp.json()["public_presentation_token"]
+    passport_id: str = mint_resp.json()["passport_id"]
 
     badge_mint_resp = await async_client.post(
         "/api/v1/speaker-booth/mint-badge",
-        json={
-            "student_id": student_id,
-            "display_alias": "Ananya K.",
-            "fluency_tier": "Keynote",
-            "clarity_score": 98,
-            "confidence_score": 96,
-            "wpm": 140.0,
-        },
+        json={"session_id": session_id},
+        headers=ctx["headers"],
     )
+    assert badge_mint_resp.status_code == 201
+
     verify_resp = await async_client.post(
         "/api/v1/passport/verify",
         json={"presentation_token": public_token},
@@ -333,20 +386,18 @@ async def test_negative_security_zero_demerit_leakage_in_logs_errors_and_fronten
     bad_validation_resp = await async_client.post(
         "/api/v1/passport/present",
         json={
-            "full_sd_jwt": "a" * 30,
+            "passport_id": passport_id,
             "disclose_claims": ["fluency_tier", "private_demerit_points"],
         },
+        headers=ctx["headers"],
     )
     assert bad_validation_resp.status_code == 422
 
     # 3. Trigger intentional 401 policy error by submitting a full holder token to verifier
-    full_issue = await async_client.post(
-        "/api/v1/passport/issue",
-        json=_sample_student_payload().model_dump(),
-    )
+    _, full_sd_jwt = passport_authority.issue_growth_passport(_sample_student_payload())
     policy_violation_resp = await async_client.post(
         "/api/v1/passport/verify",
-        json={"presentation_token": full_issue.json()["full_sd_jwt"]},
+        json={"presentation_token": full_sd_jwt},
     )
     assert policy_violation_resp.status_code == 401
 
@@ -374,7 +425,8 @@ async def test_negative_security_zero_demerit_leakage_in_logs_errors_and_fronten
     app_logger = logging.getLogger("app.security_audit")
     app_logger.warning(
         "Simulated debug trace private_demerit_points=7 "
-        "private_demerit_notes=Confidential coaching note: leak"
+        "private_demerit_notes=Confidential coaching note: leak %s",
+        private_email,
     )
     captured_logs = caplog.text.lower()
     for fragment in secret_fragments:

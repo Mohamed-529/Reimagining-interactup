@@ -7,7 +7,12 @@ import {
 } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { INTERACTUP_CIRCLES } from '../../data/circles';
-import { mintStudentPassport, verifyGrowthPassport } from '../../lib/api';
+import {
+  ApiRequestError,
+  mintMyPassport,
+  revokeGrowthPassport,
+  verifyGrowthPassport,
+} from '../../lib/api';
 import type {
   CircleId,
   FluencyTier,
@@ -19,20 +24,22 @@ import { DecryptedText } from '../ui/DecryptedText';
 import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface RecruiterVerifierPortalProps {
-  readonly studentId: string;
+  readonly isAuthenticated: boolean;
   readonly studentName: string;
   readonly studentRole: string;
+  readonly fluencyTier: FluencyTier;
   readonly reducedMotion: boolean;
   readonly joinedCircles: readonly CircleId[];
+  readonly earnedBadges: readonly string[];
   readonly externalPassport: VerifiedPassportSnapshot | null;
   readonly streakCount: number;
   readonly streakPaused: boolean;
   readonly appreciationPoints: number;
   readonly passportDirty: boolean;
-  readonly onWinMatch: () => void;
   readonly onPauseOnLoss: () => void;
   readonly onBeforeMint: () => Promise<void>;
   readonly onPassportUpdated: (snapshot: VerifiedPassportSnapshot) => void;
+  readonly onPassportRevoked: () => void;
 }
 
 const LADDER_RUNGS: readonly { readonly days: number; readonly label: string }[] = [
@@ -43,27 +50,31 @@ const LADDER_RUNGS: readonly { readonly days: number; readonly label: string }[]
 ];
 
 export function RecruiterVerifierPortal({
-  studentId,
+  isAuthenticated,
   studentName,
   studentRole,
+  fluencyTier,
   reducedMotion,
   joinedCircles,
+  earnedBadges,
   externalPassport,
   streakCount,
   streakPaused,
   appreciationPoints,
   passportDirty,
-  onWinMatch,
   onPauseOnLoss,
   onBeforeMint,
   onPassportUpdated,
+  onPassportRevoked,
 }: RecruiterVerifierPortalProps): ReactNode {
   const [tokenInput, setTokenInput] = useState<string>('');
-  const [busyAction, setBusyAction] = useState<'none' | 'minting' | 'verifying'>('none');
+  const [busyAction, setBusyAction] = useState<'none' | 'minting' | 'verifying' | 'revoking'>(
+    'none',
+  );
   const [recruiterResult, setRecruiterResult] = useState<PassportVerifyResponse | null>(null);
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [streakNote, setStreakNote] = useState<string>(
-    'Win matches to climb rungs, or trigger Pause-on-Loss to verify zero-reset streak protection.',
+    'Complete verified Speaking Studio runs to climb rungs, or trigger Pause-on-Loss to protect your progress.',
   );
 
   const cardRef = useRef<HTMLDivElement>(null);
@@ -103,7 +114,7 @@ export function RecruiterVerifierPortal({
         })
         .catch(() => {
           setVerifyError(
-            'Shared Growth Passport URL token failed ES256 verification or expired.',
+            'Shared Growth Passport URL token failed verification, expired, or was revoked.',
           );
         });
     }
@@ -132,20 +143,18 @@ export function RecruiterVerifierPortal({
     externalPassport !== null &&
     typeof externalPassport.verified.disclosed_claims['fluency_tier'] === 'string'
       ? (externalPassport.verified.disclosed_claims['fluency_tier'] as FluencyTier)
-      : streakCount >= 40
-        ? 'Keynote'
-        : streakCount >= 25
-          ? 'Persuasive'
-          : 'Articulate';
+      : fluencyTier;
 
-  const circleBadgeLabels =
-    joinedCircles.length > 0
-      ? joinedCircles.map((id) => INTERACTUP_CIRCLES[id].badgeLabel)
-      : ['Fluency Debates'];
+  const combinedLocalBadges = Array.from(
+    new Set([
+      ...earnedBadges,
+      ...joinedCircles.map((id) => INTERACTUP_CIRCLES[id].badgeLabel),
+    ]),
+  );
 
   const mintCurrentCandidatePassport = async (): Promise<VerifiedPassportSnapshot> => {
     await onBeforeMint();
-    const issued = await mintStudentPassport(studentId);
+    const issued = await mintMyPassport();
     const verified = await verifyGrowthPassport(issued.public_presentation_token);
     const snapshot: VerifiedPassportSnapshot = { issued, verified, source: 'inspector' };
     onPassportUpdated(snapshot);
@@ -153,13 +162,17 @@ export function RecruiterVerifierPortal({
   };
 
   const handleMintButtonClick = async (): Promise<void> => {
+    if (!isAuthenticated) {
+      setVerifyError('Sign in or create a free student account above to issue a verified passport.');
+      return;
+    }
     setBusyAction('minting');
     setVerifyError(null);
     try {
       await mintCurrentCandidatePassport();
     } catch {
       setVerifyError(
-        'Credential service is temporarily unavailable locally. Please retry in a moment.',
+        'Credential service is temporarily unavailable. Please verify your session and retry.',
       );
     } finally {
       setBusyAction('none');
@@ -167,6 +180,12 @@ export function RecruiterVerifierPortal({
   };
 
   const handleLoadAndVerifyCandidateToken = async (): Promise<void> => {
+    if (!isAuthenticated) {
+      setVerifyError(
+        'Sign in above to issue your live credential, or paste any shared candidate token below to verify publicly.',
+      );
+      return;
+    }
     setBusyAction('verifying');
     setVerifyError(null);
     try {
@@ -198,19 +217,45 @@ export function RecruiterVerifierPortal({
     try {
       const verified = await verifyGrowthPassport(trimmed);
       setRecruiterResult(verified);
-    } catch {
+    } catch (error) {
       setRecruiterResult(null);
-      setVerifyError(
-        'Verification failed (401): this credential was modified, expired, or failed signature verification.',
-      );
+      const reason =
+        error instanceof ApiRequestError
+          ? `Verification failed (${String(error.status)}): ${error.detail}`
+          : 'Verification failed (401): this credential was modified, revoked, or expired.';
+      setVerifyError(reason);
     } finally {
       setBusyAction('none');
     }
   };
 
-  const verifiedClaims = recruiterResult?.disclosed_claims ?? externalPassport?.verified.disclosed_claims;
-  const displayHolderName = studentName.trim() || 'Ananya Kapoor';
-  const displayHolderRole = studentRole.trim() || 'Student Builder';
+  const handleRevokeActivePassport = async (): Promise<void> => {
+    const activePassportId = externalPassport?.issued.passport_id ?? recruiterResult?.passport_id;
+    if (!isAuthenticated || activePassportId === undefined) {
+      return;
+    }
+    setBusyAction('revoking');
+    setVerifyError(null);
+    try {
+      await revokeGrowthPassport(activePassportId);
+      setRecruiterResult(null);
+      onPassportRevoked();
+      setVerifyError(
+        'Credential revoked server-side. Click Verify Pasted Token to confirm immediate 401 rejection.',
+      );
+    } catch {
+      setVerifyError('Could not revoke credential. Ensure you own this passport.');
+    } finally {
+      setBusyAction('none');
+    }
+  };
+
+  const verifiedClaims =
+    recruiterResult?.disclosed_claims ?? externalPassport?.verified.disclosed_claims;
+  const displayHolderName =
+    recruiterResult?.display_alias ??
+    (studentName.trim().length > 0 ? studentName.trim() : 'Guest Builder');
+  const displayHolderRole = studentRole.trim() || 'Student Workspace';
   const displayFluency =
     verifiedClaims !== undefined && typeof verifiedClaims['fluency_tier'] === 'string'
       ? verifiedClaims['fluency_tier']
@@ -224,7 +269,7 @@ export function RecruiterVerifierPortal({
       ? String(verifiedClaims['appreciation_points'])
       : String(appreciationPoints);
   const rawBadges = verifiedClaims?.['circle_badges'];
-  const displayBadges = Array.isArray(rawBadges) ? rawBadges : circleBadgeLabels;
+  const displayBadges = Array.isArray(rawBadges) ? rawBadges : combinedLocalBadges;
 
   const isVerified = recruiterResult !== null || externalPassport !== null;
   const activeVerified = recruiterResult ?? externalPassport?.verified ?? null;
@@ -242,7 +287,7 @@ export function RecruiterVerifierPortal({
             Your Growth Passport &amp; Candidate Verification
           </h2>
           <p className="section-subtitle">
-            Build your Pause-on-Loss streak on your live credential card, then preview exactly what
+            Earn verified speaking streaks on your live credential card, then preview exactly what
             hiring teams verify—with private practice logs kept completely sealed.
           </p>
         </div>
@@ -322,7 +367,7 @@ export function RecruiterVerifierPortal({
             </motion.article>
           </div>
 
-          {/* Stationary Pause-on-Loss Streak Simulator Deck */}
+          {/* Stationary Pause-on-Loss Streak Protection Deck */}
           <div className="streak-sim-box" aria-label="Pause-on-Loss Streak Controls">
             <div className="streak-sim-top">
               <span className="metric-label">Pause-on-Loss Streak Protection</span>
@@ -349,23 +394,18 @@ export function RecruiterVerifierPortal({
             </div>
 
             <div className="streak-sim-actions">
-              <button
-                type="button"
+              <a
+                href="#speaker-booth-section"
                 className="btn btn-primary"
-                data-testid="win-match-button"
-                onClick={() => {
-                  onWinMatch();
-                  setStreakNote(
-                    `Match won! Climbed to ${String(streakCount + 1)} days (+35 appreciation points).`,
-                  );
-                }}
+                data-testid="practice-for-streak-link"
               >
-                Win Match (+1 Streak)
-              </button>
+                Practice to Grow Streak
+              </a>
               <button
                 type="button"
                 className="btn btn-secondary"
                 data-testid="pause-on-loss-button"
+                disabled={!isAuthenticated}
                 onClick={() => {
                   onPauseOnLoss();
                   setStreakNote(
@@ -432,6 +472,20 @@ export function RecruiterVerifierPortal({
             >
               Verify Pasted Token
             </button>
+
+            {isAuthenticated && activeVerified !== null && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                data-testid="revoke-passport-button"
+                disabled={busyAction !== 'none'}
+                onClick={() => {
+                  void handleRevokeActivePassport();
+                }}
+              >
+                {busyAction === 'revoking' ? 'Revoking...' : 'Revoke Credential'}
+              </button>
+            )}
           </div>
 
           {verifyError !== null && (
@@ -483,7 +537,7 @@ export function RecruiterVerifierPortal({
                 <li className="claim-row">
                   <span className="claim-key">Earned Badges &amp; Circles</span>
                   <span className="claim-val-public" data-testid="passport-badges-claim">
-                    {displayBadges.join(', ')}
+                    {displayBadges.length > 0 ? displayBadges.join(', ') : 'None yet'}
                   </span>
                 </li>
               </ul>

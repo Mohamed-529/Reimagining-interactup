@@ -1,6 +1,12 @@
 import type {
+  AuthLoginRequest,
+  AuthLogoutResponse,
+  AuthRegisterRequest,
+  AuthSessionResponse,
+  AuthUserResponse,
   CircleId,
   HealthResponse,
+  PassportRevokeResponse,
   PassportVerifyResponse,
   PublicPassportMintResponse,
   SpeakerBadgeMintRequest,
@@ -10,14 +16,80 @@ import type {
 } from '../types/passport';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
+const CSRF_COOKIE_NAME = 'interactup_csrf';
+
+let inMemoryCsrfToken: string | null = null;
+
+function readCookieValue(name: string): string | null {
+  if (typeof document === 'undefined' || document.cookie.length === 0) {
+    return null;
+  }
+  const targetPrefix = `${name}=`;
+  for (const part of document.cookie.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(targetPrefix)) {
+      return decodeURIComponent(trimmed.slice(targetPrefix.length));
+    }
+  }
+  return null;
+}
+
+export function hasActiveCsrfCookie(): boolean {
+  return inMemoryCsrfToken !== null || readCookieValue(CSRF_COOKIE_NAME) !== null;
+}
+
+function resolveCsrfToken(): string | null {
+  return readCookieValue(CSRF_COOKIE_NAME) ?? inMemoryCsrfToken;
+}
+
+export function clearCsrfTokenCache(): void {
+  inMemoryCsrfToken = null;
+}
+
+export class ApiRequestError extends Error {
+  readonly status: number;
+  readonly detail: string;
+
+  constructor(status: number, detail: string) {
+    super(detail);
+    this.name = 'ApiRequestError';
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+async function parseErrorDetail(response: Response, path: string): Promise<string> {
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    if (typeof body.detail === 'string' && body.detail.trim().length > 0) {
+      return body.detail;
+    }
+    if (Array.isArray(body.detail) && body.detail.length > 0) {
+      const first = body.detail[0] as { msg?: unknown };
+      if (typeof first.msg === 'string') {
+        return first.msg;
+      }
+    }
+  } catch {
+    // Fall back to generic status detail
+  }
+  return `API request failed (${String(response.status)}) on ${path}`;
+}
 
 async function requestJson<TResponse>(
   path: string,
   init: RequestInit,
+  options?: { readonly includeCsrf?: boolean },
 ): Promise<TResponse> {
   const headers = new Headers(init.headers);
-  if (!headers.has('Content-Type')) {
+  if (!headers.has('Content-Type') && init.body !== undefined) {
     headers.set('Content-Type', 'application/json');
+  }
+  if (options?.includeCsrf === true) {
+    const csrf = resolveCsrfToken();
+    if (csrf !== null) {
+      headers.set('X-CSRF-Token', csrf);
+    }
   }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -27,7 +99,8 @@ async function requestJson<TResponse>(
   });
 
   if (!response.ok) {
-    throw new Error(`API request failed (${String(response.status)}) on ${path}`);
+    const detail = await parseErrorDetail(response, path);
+    throw new ApiRequestError(response.status, detail);
   }
 
   return (await response.json()) as TResponse;
@@ -37,37 +110,82 @@ export function fetchHealth(): Promise<HealthResponse> {
   return requestJson<HealthResponse>('/api/v1/health', { method: 'GET' });
 }
 
-export function fetchStudentState(studentId: string): Promise<StudentPublicStateResponse> {
-  return requestJson<StudentPublicStateResponse>(`/api/v1/students/${studentId}/state`, {
+export async function registerStudent(payload: AuthRegisterRequest): Promise<AuthSessionResponse> {
+  const session = await requestJson<AuthSessionResponse>('/api/v1/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  inMemoryCsrfToken = session.csrf_token;
+  return session;
+}
+
+export async function loginUser(payload: AuthLoginRequest): Promise<AuthSessionResponse> {
+  const session = await requestJson<AuthSessionResponse>('/api/v1/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  inMemoryCsrfToken = session.csrf_token;
+  return session;
+}
+
+export function fetchCurrentUser(): Promise<AuthUserResponse> {
+  return requestJson<AuthUserResponse>('/api/v1/auth/me', { method: 'GET' });
+}
+
+export async function logoutUser(): Promise<AuthLogoutResponse> {
+  try {
+    return await requestJson<AuthLogoutResponse>(
+      '/api/v1/auth/logout',
+      { method: 'POST' },
+      { includeCsrf: true },
+    );
+  } finally {
+    clearCsrfTokenCache();
+  }
+}
+
+export function fetchMyStudentState(): Promise<StudentPublicStateResponse> {
+  return requestJson<StudentPublicStateResponse>('/api/v1/students/me/state', {
     method: 'GET',
   });
 }
 
-export function updateStudentCircle(
-  studentId: string,
+export function updateMyCircle(
   circleId: CircleId,
   action: 'join' | 'leave',
 ): Promise<StudentPublicStateResponse> {
-  return requestJson<StudentPublicStateResponse>(`/api/v1/students/${studentId}/circles`, {
-    method: 'POST',
-    body: JSON.stringify({ circle_id: circleId, action }),
-  });
+  return requestJson<StudentPublicStateResponse>(
+    '/api/v1/students/me/circles',
+    {
+      method: 'POST',
+      body: JSON.stringify({ circle_id: circleId, action }),
+    },
+    { includeCsrf: true },
+  );
 }
 
-export function recordStreakOutcome(
-  studentId: string,
-  outcome: 'win' | 'loss',
-): Promise<StudentPublicStateResponse> {
-  return requestJson<StudentPublicStateResponse>(`/api/v1/students/${studentId}/streak`, {
-    method: 'POST',
-    body: JSON.stringify({ outcome }),
-  });
+export function pauseMyStreak(): Promise<StudentPublicStateResponse> {
+  return requestJson<StudentPublicStateResponse>(
+    '/api/v1/students/me/streak/pause',
+    { method: 'POST' },
+    { includeCsrf: true },
+  );
 }
 
-export function mintStudentPassport(studentId: string): Promise<PublicPassportMintResponse> {
-  return requestJson<PublicPassportMintResponse>(`/api/v1/students/${studentId}/passport/mint`, {
-    method: 'POST',
-  });
+export function mintMyPassport(): Promise<PublicPassportMintResponse> {
+  return requestJson<PublicPassportMintResponse>(
+    '/api/v1/students/me/passport/mint',
+    { method: 'POST' },
+    { includeCsrf: true },
+  );
+}
+
+export function revokeGrowthPassport(passportId: string): Promise<PassportRevokeResponse> {
+  return requestJson<PassportRevokeResponse>(
+    `/api/v1/passport/${passportId}/revoke`,
+    { method: 'POST' },
+    { includeCsrf: true },
+  );
 }
 
 export function verifyGrowthPassport(
@@ -82,10 +200,14 @@ export function verifyGrowthPassport(
 export function mintSpeakerBoothBadge(
   payload: SpeakerBadgeMintRequest,
 ): Promise<PublicPassportMintResponse> {
-  return requestJson<PublicPassportMintResponse>('/api/v1/speaker-booth/mint-badge', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+  return requestJson<PublicPassportMintResponse>(
+    '/api/v1/speaker-booth/mint-badge',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    { includeCsrf: true },
+  );
 }
 
 function parseSseBlock(block: string): SpeakerBoothStreamEvent | null {
@@ -106,20 +228,27 @@ export async function streamSpeakerDiagnostics(
   onEvent: (event: SpeakerBoothStreamEvent) => void,
   signal?: AbortSignal,
 ): Promise<SpeakerBoothStreamEvent> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'text/event-stream',
+  };
+  const csrf = resolveCsrfToken();
+  if (csrf !== null) {
+    headers['X-CSRF-Token'] = csrf;
+  }
+
   const fetchInit: RequestInit = {
     method: 'POST',
     credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'text/event-stream',
-    },
+    headers,
     body: JSON.stringify(payload),
     ...(signal !== undefined ? { signal } : {}),
   };
 
   const response = await fetch(`${API_BASE_URL}/api/v1/speaker-booth/analyze-stream`, fetchInit);
   if (!response.ok) {
-    throw new Error(`SSE stream failed (${String(response.status)})`);
+    const detail = await parseErrorDetail(response, '/api/v1/speaker-booth/analyze-stream');
+    throw new ApiRequestError(response.status, detail);
   }
 
   if (response.body === null) {

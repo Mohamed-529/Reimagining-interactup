@@ -1,4 +1,4 @@
-"""Async Pytest suite for FastAPI SSE Speaker Booth diagnostics and SD-JWT badge minting."""
+"""Async Pytest suite for authenticated FastAPI SSE Speaker Booth & DB-derived badge minting."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
+
+from tests.auth_helpers import register_student_session, seed_role_session
 
 
 def _parse_sse_events(raw_body: str) -> list[tuple[str, dict[str, Any]]]:
@@ -31,7 +33,12 @@ def _parse_sse_events(raw_body: str) -> list[tuple[str, dict[str, Any]]]:
 async def test_sse_stream_emits_progressive_diagnostics_under_250ms(
     async_client: AsyncClient,
 ) -> None:
-    """Verify progressive SSE frames, accurate filler/WPM math, and <250ms stream latency."""
+    """Verify progressive SSE frames, accurate filler/WPM math, session_id & <250ms latency."""
+    ctx = await register_student_session(
+        async_client,
+        email="surya.m@campus.edu",
+        display_alias="Surya M.",
+    )
     transcript = (
         "Um today we are basically solving campus stage fright by turning thirty second pitches "
         "into live measurable speaking fluency. Like most students actually freeze on stage "
@@ -45,6 +52,7 @@ async def test_sse_stream_emits_progressive_diagnostics_under_250ms(
             "transcript": transcript,
             "duration_seconds": 15.0,
         },
+        headers=ctx["headers"],
     )
     elapsed_ms = (time.perf_counter() - started) * 1000.0
 
@@ -59,6 +67,7 @@ async def test_sse_stream_emits_progressive_diagnostics_under_250ms(
     assert final_payload["event_type"] == "final_summary"
     assert final_payload["chunk_index"] == 3
     assert final_payload["total_chunks"] == 3
+    assert str(final_payload["session_id"]).startswith("ses_")
 
     # Verify exact filler word extraction across all tracked fillers
     assert sorted(final_payload["filler_words"]) == ["actually", "basically", "like", "um"]
@@ -81,6 +90,11 @@ async def test_sse_stream_emits_progressive_diagnostics_under_250ms(
 @pytest.mark.asyncio
 async def test_sse_clean_keynote_pitch_reaches_keynote_tier(async_client: AsyncClient) -> None:
     """A zero-filler pitch at ~140 WPM earns Keynote fluency tier and high clarity."""
+    ctx = await register_student_session(
+        async_client,
+        email="kavya.r@campus.edu",
+        display_alias="Kavya R.",
+    )
     transcript = (
         "Every student deserves a private obsidian podium to test ideas aloud before facing "
         "recruiters. InteractUp turns thirty seconds of spontaneous speech into verifiable "
@@ -94,6 +108,7 @@ async def test_sse_clean_keynote_pitch_reaches_keynote_tier(async_client: AsyncC
             "transcript": transcript,
             "duration_seconds": 17.0,
         },
+        headers=ctx["headers"],
     )
     assert resp.status_code == 200
     events = _parse_sse_events(resp.text)
@@ -103,11 +118,30 @@ async def test_sse_clean_keynote_pitch_reaches_keynote_tier(async_client: AsyncC
     assert final_payload["filler_words"] == []
     assert final_payload["clarity_score"] == 100
     assert final_payload["confidence_tier"] == "Keynote"
+    assert str(final_payload["session_id"]).startswith("ses_")
 
 
 @pytest.mark.asyncio
 async def test_sse_strict_pydantic_rejects_invalid_payloads(async_client: AsyncClient) -> None:
-    """Strict Pydantic v2 rejects string coercion, negative durations, and unknown extra keys."""
+    """Strict Pydantic v2 rejects spoofed student_id, coercion, negative durations & extra keys."""
+    ctx = await register_student_session(
+        async_client,
+        email="strict.sse@campus.edu",
+        display_alias="Strict SSE",
+    )
+
+    spoofed_student_resp = await async_client.post(
+        "/api/v1/speaker-booth/analyze-stream",
+        json={
+            "student_id": "stu_victim_999",
+            "topic": "Test topic",
+            "transcript": "Hello world speaking test transcript.",
+            "duration_seconds": 10.0,
+        },
+        headers=ctx["headers"],
+    )
+    assert spoofed_student_resp.status_code == 422
+
     coercion_resp = await async_client.post(
         "/api/v1/speaker-booth/analyze-stream",
         json={
@@ -115,6 +149,7 @@ async def test_sse_strict_pydantic_rejects_invalid_payloads(async_client: AsyncC
             "transcript": "Hello world speaking test transcript.",
             "duration_seconds": "15.0",
         },
+        headers=ctx["headers"],
     )
     assert coercion_resp.status_code == 422
 
@@ -125,6 +160,7 @@ async def test_sse_strict_pydantic_rejects_invalid_payloads(async_client: AsyncC
             "transcript": "Hello world speaking test transcript.",
             "duration_seconds": -2.0,
         },
+        headers=ctx["headers"],
     )
     assert negative_resp.status_code == 422
 
@@ -136,6 +172,7 @@ async def test_sse_strict_pydantic_rejects_invalid_payloads(async_client: AsyncC
             "duration_seconds": 10.0,
             "unexpected_flag": True,
         },
+        headers=ctx["headers"],
     )
     assert extra_resp.status_code == 422
 
@@ -143,6 +180,11 @@ async def test_sse_strict_pydantic_rejects_invalid_payloads(async_client: AsyncC
 @pytest.mark.asyncio
 async def test_sse_endpoint_enforces_slowapi_rate_limit(async_client: AsyncClient) -> None:
     """Verify SlowAPI enforces 10/minute throttling on the SSE diagnostic stream endpoint."""
+    ctx = await register_student_session(
+        async_client,
+        email="rohan.t@campus.edu",
+        display_alias="Rohan T.",
+    )
     body = {
         "topic": "Startup elevator pitch",
         "transcript": "Clear structured speaking builds trust fast with hiring teams.",
@@ -150,7 +192,11 @@ async def test_sse_endpoint_enforces_slowapi_rate_limit(async_client: AsyncClien
     }
     statuses: list[int] = []
     for _ in range(11):
-        resp = await async_client.post("/api/v1/speaker-booth/analyze-stream", json=body)
+        resp = await async_client.post(
+            "/api/v1/speaker-booth/analyze-stream",
+            json=body,
+            headers=ctx["headers"],
+        )
         statuses.append(resp.status_code)
 
     assert statuses[:10] == [200] * 10
@@ -161,23 +207,39 @@ async def test_sse_endpoint_enforces_slowapi_rate_limit(async_client: AsyncClien
 async def test_mint_speaker_badge_into_verifiable_sd_jwt_passport(
     async_client: AsyncClient,
 ) -> None:
-    """Verify Speaker Booth badges mint into ES256 SD-JWTs while sealing private demerits."""
+    """Verify Speaker Booth badges mint strictly from verified DB sessions while sealing PII."""
+    ctx = await seed_role_session(
+        async_client,
+        role="student",
+        email="ananya.private.pii@campus.edu",
+        display_alias="Ananya K.",
+        private_demerit_points=4,
+        private_demerit_notes=["Confidential coaching note: pacing practice"],
+    )
+
+    sse_resp = await async_client.post(
+        "/api/v1/speaker-booth/analyze-stream",
+        json={
+            "topic": "Pitch InteractUp in 30 seconds",
+            "transcript": (
+                "Every student deserves a private obsidian podium to test ideas aloud before "
+                "facing recruiters. InteractUp turns thirty seconds of spontaneous speech into "
+                "verifiable fluency credentials while shielding coaching mistakes safely."
+            ),
+            "duration_seconds": 15.0,
+        },
+        headers=ctx["headers"],
+    )
+    assert sse_resp.status_code == 200
+    events = _parse_sse_events(sse_resp.text)
+    session_id = str(events[-1][1]["session_id"])
+
     mint_resp = await async_client.post(
         "/api/v1/speaker-booth/mint-badge",
-        json={
-            "student_id": "stu_ananya_2026",
-            "display_alias": "Ananya K.",
-            "fluency_tier": "Keynote",
-            "clarity_score": 96,
-            "confidence_score": 94,
-            "wpm": 144.0,
-            "streak_count": 43,
-            "appreciation_points": 1340,
-            "circle_badges": ["Fluency Debates", "Startup Launchpad"],
-        },
+        json={"session_id": session_id},
+        headers=ctx["headers"],
     )
     assert mint_resp.status_code == 201
-    assert "httponly" in mint_resp.headers.get("set-cookie", "").lower()
 
     issued = mint_resp.json()
     public_token: str = issued["public_presentation_token"]
@@ -191,7 +253,7 @@ async def test_mint_speaker_badge_into_verifiable_sd_jwt_passport(
 
     assert verified["verified"] is True
     assert verified["disclosed_claims"]["fluency_tier"] == "Keynote"
-    assert verified["disclosed_claims"]["streak_count"] == 43
+    assert verified["disclosed_claims"]["streak_count"] == 1
     assert any("Speaker Booth" in badge for badge in verified["disclosed_claims"]["circle_badges"])
     assert "private_demerit_points" not in verified["disclosed_claims"]
     assert "private_email" not in verified["disclosed_claims"]

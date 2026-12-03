@@ -41,6 +41,18 @@ export default defineConfig({
         {
           command: `"${backendPython}" -m uvicorn app.main:app --host 127.0.0.1 --port ${apiPort}`,
           cwd: resolve(import.meta.dirname, '../backend'),
+          env: {
+            ...process.env,
+            ENVIRONMENT: 'test',
+            ALLOW_IN_MEMORY_FALLBACK: 'true',
+            COOKIE_SECURE: 'false',
+            COOKIE_SAMESITE: 'lax',
+            ALLOWED_ORIGINS: 'http://127.0.0.1:4173,http://localhost:5173',
+            PUBLIC_FRONTEND_URL: 'http://127.0.0.1:4173',
+            SESSION_SECRET: 'playwright-e2e-test-session-secret-minimum-32-chars',
+            AUTH_REGISTER_RATE_LIMIT: '30/minute',
+            SPEAKER_BOOTH_RATE_LIMIT: '30/minute',
+          },
           url: `http://127.0.0.1:${apiPort}/api/v1/health`,
           reuseExistingServer: !process.env['CI'],
           timeout: 60_000,

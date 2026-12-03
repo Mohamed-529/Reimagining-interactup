@@ -1,8 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { registerStudentAccount } from './authHelper';
 
-test.describe('InteractUp Nexus 3D — Day 5–7 Recruiter Verifier & Judge Inspector Drawer', () => {
-  test('simulates Pause-on-Loss streak ladder and verifies 1-click Recruiter SD-JWT with zero demerit leaks', async ({
+test.describe('InteractUp Nexus 3D — Authenticated Passport, Revocation & Inspector Drawer', () => {
+  test('verifies clean 0-state onboarding, Speaking Studio streak, Pause-on-Loss, Recruiter verification, revocation, and tamper rejection', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -15,32 +16,36 @@ test.describe('InteractUp Nexus 3D — Day 5–7 Recruiter Verifier & Judge Insp
       consoleErrors.push(error.message);
     });
 
-    await page.goto('/?student=stu_pw_recruiter');
+    await page.goto('/');
 
-    // 0. Real Student Identity Input updates Growth Passport live
-    await page.getByTestId('student-name-input').fill('Rohan Verma');
-    await page.getByTestId('student-role-input').fill('BITS Pilani · Product Engineering');
+    // 0. Real student registration starts cleanly at 0 days (zero fabricated demo data)
+    await registerStudentAccount(page, {
+      displayName: 'Rohan Verma',
+      emailPrefix: 'recruiter',
+    });
     await expect(page.getByTestId('passport-holder-name')).toContainText('Rohan Verma');
-    await expect(page.getByTestId('passport-holder-role')).toContainText(
-      'BITS Pilani · Product Engineering',
-    );
+    await expect(page.getByTestId('streak-count-value')).toContainText('0 days');
 
-    // 1. Pause-on-Loss Streak Simulator
-    await expect(page.getByTestId('streak-count-value')).toContainText('42 days');
-    await page.getByTestId('win-match-button').click();
-    await expect(page.getByTestId('streak-count-value')).toContainText('43 days');
+    // 1. Earn verified 1-day streak via real Speaking Studio SSE analysis
+    await page.getByTestId('simulated-pitch-button').click();
+    await expect(page.getByTestId('booth-sse-log')).toContainText(/final summary/i, {
+      timeout: 10_000,
+    });
+    await expect(page.getByTestId('streak-count-value')).toContainText('1 days', {
+      timeout: 10_000,
+    });
 
+    // Trigger Pause-on-Loss: preserves verified 1-day rung with zero reset
     await page.getByTestId('pause-on-loss-button').click();
     await expect(page.getByTestId('streak-status-badge')).toContainText(/paused · rung protected/i);
-    await expect(page.getByTestId('streak-count-value')).toContainText('43 days');
+    await expect(page.getByTestId('streak-count-value')).toContainText('1 days');
 
     // 2. 1-Click Recruiter Credential Load & Cryptographic Verification
     await page.getByTestId('load-minted-token-button').click();
     await expect(page.getByTestId('recruiter-status-pill')).toContainText('Verified Authentic', {
       timeout: 10_000,
     });
-    await expect(page.getByTestId('passport-streak-claim')).toContainText('43 days');
-    await expect(page.getByTestId('passport-fluency-claim')).toContainText('Keynote');
+    await expect(page.getByTestId('passport-streak-claim')).toContainText('1 days');
 
     // Explicit privacy shields for private demerits and PII
     await expect(page.getByTestId('redacted-demerits-shield')).toContainText(
@@ -50,7 +55,7 @@ test.describe('InteractUp Nexus 3D — Day 5–7 Recruiter Verifier & Judge Insp
 
     const wireOutput = await page.getByTestId('verified-sd-jwt-output').innerText();
     expect(wireOutput.toLowerCase()).not.toContain('private_demerit');
-    expect(wireOutput.toLowerCase()).not.toContain('ananya.private.pii');
+    expect(wireOutput.toLowerCase()).not.toContain('private_email');
 
     // Run WCAG 2.1 AA audit and assert zero console/page errors on verified state
     const axeResults = await new AxeBuilder({ page })
@@ -59,9 +64,19 @@ test.describe('InteractUp Nexus 3D — Day 5–7 Recruiter Verifier & Judge Insp
     expect(axeResults.violations).toEqual([]);
     expect(consoleErrors).toEqual([]);
 
-    // 3. Tampered token rejection proof (expected HTTP 401 from ES256 verifier)
+    // 3. Revoke Credential -> immediate server-side revocation makes verifier reject with 401
     const tokenInput = page.getByTestId('recruiter-token-input');
     const originalToken = await tokenInput.inputValue();
+    await page.getByTestId('revoke-passport-button').click();
+    await expect(page.getByTestId('recruiter-verify-error')).toContainText(/revoked/i, {
+      timeout: 10_000,
+    });
+    await page.getByTestId('verify-token-button').click();
+    await expect(page.getByTestId('recruiter-verify-error')).toContainText('401', {
+      timeout: 10_000,
+    });
+
+    // 4. Tampered token rejection proof (expected HTTP 401 from ES256 verifier)
     await tokenInput.fill(`tampered_${originalToken}`);
     await page.getByTestId('verify-token-button').click();
     await expect(page.getByTestId('recruiter-verify-error')).toContainText('401');
@@ -70,7 +85,7 @@ test.describe('InteractUp Nexus 3D — Day 5–7 Recruiter Verifier & Judge Insp
   test('opens Judge Inspector Drawer, displays live SD-JWT privacy diff, passes WCAG 2.1 AA, and closes on Escape', async ({
     page,
   }) => {
-    await page.goto('/?student=stu_pw_judge');
+    await page.goto('/');
 
     const trigger = page.getByTestId('judge-inspector-trigger');
     await expect(trigger).toBeVisible();

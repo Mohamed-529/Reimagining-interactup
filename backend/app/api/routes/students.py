@@ -1,21 +1,24 @@
-"""Persistent student journey routes: circles, Pause-on-Loss streak, and zero-leak passport mint."""
+"""Session-scoped & tenant-locked student journey routes (zero horizontal IDOR)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Path, Request, Response, status
+from typing import Annotated
 
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
+
+from app.core.auth import AuthenticatedUser, require_roles
 from app.core.config import get_settings
-from app.core.security import (
-    limiter,
-    passport_authority,
-    set_passport_session_cookie,
+from app.core.security import limiter, passport_authority
+from app.db.mongodb import (
+    CIRCLE_ID_TO_BADGE,
+    DEFAULT_INDEPENDENT_COLLEGE_ID,
+    StudentNotFoundError,
+    mongo_manager,
 )
-from app.db.mongodb import CIRCLE_ID_TO_BADGE, mongo_manager
 from app.schemas.passport import (
     CircleMembershipRequest,
     PassportIssueRequest,
     PublicPassportMintResponse,
-    StreakUpdateRequest,
     StudentPublicStateResponse,
 )
 
@@ -30,68 +33,94 @@ PUBLIC_STUDENT_DISCLOSURES: tuple[str, ...] = (
     "circle_badges",
 )
 
+_STUDENT_READ_GUARD = require_roles("student")
+_STUDENT_CSRF_GUARD = require_roles("student", require_csrf=True)
+_STUDENT_OR_ADMIN_READ_GUARD = require_roles("student", "college_admin", "platform_admin")
 
-@router.get("/{student_id}/state", response_model=StudentPublicStateResponse)
-async def get_student_state(
-    student_id: str = Path(pattern=STUDENT_ID_PATTERN),
+
+def _require_student_identity(current_user: AuthenticatedUser) -> tuple[str, str]:
+    if not current_user.student_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Authenticated account is not linked to a student profile.",
+        )
+    college_id = current_user.college_id or DEFAULT_INDEPENDENT_COLLEGE_ID
+    return current_user.student_id, college_id
+
+
+@router.get("/me/state", response_model=StudentPublicStateResponse)
+async def get_my_student_state(
+    current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_READ_GUARD)],
 ) -> StudentPublicStateResponse:
-    """Return persisted public student state (circles, streak, rank) with zero private fields."""
-    public_state = await mongo_manager.get_student_public_state(student_id=student_id)
+    """Return the authenticated student's persisted public state (zero private vault fields)."""
+    student_id, college_id = _require_student_identity(current_user)
+    public_state = await mongo_manager.get_student_public_state(
+        student_id=student_id,
+        college_id=college_id,
+    )
     return StudentPublicStateResponse(**public_state)
 
 
-@router.post("/{student_id}/circles", response_model=StudentPublicStateResponse)
-async def update_student_circle_membership(
+@router.post("/me/circles", response_model=StudentPublicStateResponse)
+@limiter.limit(lambda: get_settings().student_mutation_rate_limit)
+async def update_my_circle_membership(
+    request: Request,  # noqa: ARG001 - required by SlowAPI limiter
     payload: CircleMembershipRequest,
-    student_id: str = Path(pattern=STUDENT_ID_PATTERN),
+    current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_CSRF_GUARD)],
 ) -> StudentPublicStateResponse:
-    """Persist joining or leaving an orbital circle in MongoDB/store."""
+    """Persist joining or leaving an orbital circle strictly for the authenticated student."""
+    student_id, college_id = _require_student_identity(current_user)
     updated = await mongo_manager.update_student_circle(
         student_id=student_id,
         circle_id=payload.circle_id,
         action=payload.action,
+        college_id=college_id,
     )
     return StudentPublicStateResponse(**updated)
 
 
-@router.post("/{student_id}/streak", response_model=StudentPublicStateResponse)
-async def record_student_streak_outcome(
-    payload: StreakUpdateRequest,
-    student_id: str = Path(pattern=STUDENT_ID_PATTERN),
+@router.post("/me/streak/pause", response_model=StudentPublicStateResponse)
+@limiter.limit(lambda: get_settings().student_mutation_rate_limit)
+async def pause_my_streak(
+    request: Request,  # noqa: ARG001 - required by SlowAPI limiter
+    current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_CSRF_GUARD)],
 ) -> StudentPublicStateResponse:
-    """Persist a Pause-on-Loss streak win or loss without resetting rank on loss."""
+    """Voluntarily pause the student's streak (Pause-on-Loss; zero self-reported win farming)."""
+    student_id, college_id = _require_student_identity(current_user)
     updated = await mongo_manager.record_streak_outcome(
         student_id=student_id,
-        outcome=payload.outcome,
+        outcome="loss",
+        college_id=college_id,
     )
     return StudentPublicStateResponse(**updated)
 
 
 @router.post(
-    "/{student_id}/passport/mint",
+    "/me/passport/mint",
     response_model=PublicPassportMintResponse,
     status_code=status.HTTP_201_CREATED,
 )
 @limiter.limit(lambda: get_settings().passport_issue_rate_limit)
-async def mint_student_passport_from_vault(
+async def mint_my_passport_from_vault(
     request: Request,  # noqa: ARG001 - required by SlowAPI limiter
-    response: Response,
-    student_id: str = Path(pattern=STUDENT_ID_PATTERN),
+    current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_CSRF_GUARD)],
 ) -> PublicPassportMintResponse:
-    """Mint an ES256 SD-JWT Growth Passport directly from the persisted MongoDB student vault.
+    """Mint an ES256 SD-JWT Growth Passport strictly from the authenticated student's DB vault."""
+    student_id, college_id = _require_student_identity(current_user)
+    vault = await mongo_manager.get_student_vault(student_id=student_id, college_id=college_id)
+    if vault is None:
+        raise StudentNotFoundError(student_id)
 
-    Private demerits and PII are read strictly server-side, hashed into salted SHA-256 _sd
-    digests, and NEVER transmitted back in the browser response.
-    """
-    vault = await mongo_manager.get_or_create_student_vault(student_id=student_id)
     earned_badges = [str(b) for b in vault.get("earned_badges", [])]
     joined_circle_badges = [
         CIRCLE_ID_TO_BADGE.get(cid, cid) for cid in vault.get("joined_circles", [])
-    ] or ["Fluency Debates"]
+    ]
     circle_badges = list(dict.fromkeys([*earned_badges, *joined_circle_badges]))[:12]
 
+    raw_private_email = vault.get("private_email")
     issue_req = PassportIssueRequest(
         student_id=str(vault["student_id"]),
+        college_id=str(vault.get("college_id") or college_id),
         display_alias=str(vault["display_alias"]),
         fluency_tier=vault["fluency_tier"],
         streak_count=int(vault["streak_count"]),
@@ -99,7 +128,7 @@ async def mint_student_passport_from_vault(
         circle_badges=circle_badges,
         private_demerit_points=int(vault["private_demerit_points"]),
         private_demerit_notes=list(vault["private_demerit_notes"]),
-        private_email=str(vault["private_email"]),
+        private_email=str(raw_private_email) if raw_private_email is not None else None,
     )
 
     passport_id, full_sd_jwt = passport_authority.issue_growth_passport(issue_req)
@@ -113,6 +142,7 @@ async def mint_student_passport_from_vault(
     await mongo_manager.save_passport_record(
         passport_id=passport_id,
         student_id=issue_req.student_id,
+        college_id=str(issue_req.college_id or college_id),
         issuer_credential=full_sd_jwt,
         public_presentation_token=public_token,
         fluency_tier=issue_req.fluency_tier,
@@ -120,7 +150,6 @@ async def mint_student_passport_from_vault(
         appreciation_points=issue_req.appreciation_points,
         circle_badges=issue_req.circle_badges,
     )
-    set_passport_session_cookie(response=response, passport_id=passport_id)
 
     return PublicPassportMintResponse(
         passport_id=passport_id,
@@ -134,3 +163,39 @@ async def mint_student_passport_from_vault(
         appreciation_points=issue_req.appreciation_points,
         circle_badges=issue_req.circle_badges,
     )
+
+
+@router.get("/{student_id}/state", response_model=StudentPublicStateResponse)
+async def get_student_state_scoped(
+    current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_OR_ADMIN_READ_GUARD)],
+    student_id: str = Path(pattern=STUDENT_ID_PATTERN),
+) -> StudentPublicStateResponse:
+    """Read public student state for the owner, same-college admin, or platform admin."""
+    if current_user.role == "student":
+        if current_user.student_id != student_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Cannot inspect another student's profile.",
+            )
+        scoped_college = current_user.college_id or DEFAULT_INDEPENDENT_COLLEGE_ID
+        public_state = await mongo_manager.get_student_public_state(
+            student_id=student_id,
+            college_id=scoped_college,
+        )
+        return StudentPublicStateResponse(**public_state)
+
+    if current_user.role == "college_admin":
+        if not current_user.college_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="College administrator account is not bound to a college workspace.",
+            )
+        public_state = await mongo_manager.get_student_public_state(
+            student_id=student_id,
+            college_id=current_user.college_id,
+        )
+        return StudentPublicStateResponse(**public_state)
+
+    # platform_admin: permitted across college workspaces (still strictly sanitized public fields)
+    public_state = await mongo_manager.get_student_public_state(student_id=student_id)
+    return StudentPublicStateResponse(**public_state)

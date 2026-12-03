@@ -1,17 +1,31 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  type SyntheticEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { AUDIENCE_PROFILES } from '../../data/audiences';
 import type { MotionBudgetState } from '../../hooks/useBatteryAdaptiveMotion';
-import type { AudienceId } from '../../types/passport';
+import type {
+  AudienceId,
+  AuthLoginRequest,
+  AuthRegisterRequest,
+  AuthUserResponse,
+} from '../../types/passport';
 import { BorderBeam } from '../ui/BorderBeam';
 
 interface BlackBoxStageHeroProps {
   readonly activeAudience: AudienceId;
   readonly motionBudget: MotionBudgetState;
-  readonly studentName: string;
-  readonly studentRole: string;
-  readonly onChangeStudentName: (value: string) => void;
-  readonly onChangeStudentRole: (value: string) => void;
+  readonly currentUser: AuthUserResponse | null;
+  readonly authBusy: boolean;
+  readonly authError: string | null;
+  readonly onRegister: (payload: AuthRegisterRequest) => Promise<void>;
+  readonly onLogin: (payload: AuthLoginRequest) => Promise<void>;
+  readonly onLogout: () => Promise<void>;
 }
 
 interface SpotlightCanvasProps {
@@ -129,12 +143,19 @@ function StageSpotlightCanvas({ accentHex, animate }: SpotlightCanvasProps): Rea
 export function BlackBoxStageHero({
   activeAudience,
   motionBudget,
-  studentName,
-  studentRole,
-  onChangeStudentName,
-  onChangeStudentRole,
+  currentUser,
+  authBusy,
+  authError,
+  onRegister,
+  onLogin,
+  onLogout,
 }: BlackBoxStageHeroProps): ReactNode {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
+  const [displayAlias, setDisplayAlias] = useState<string>('');
+  const [email, setEmail] = useState<string>('');
+  const [password, setPassword] = useState<string>('');
+
   const profile = AUDIENCE_PROFILES[activeAudience];
 
   const { scrollYProgress } = useScroll({
@@ -150,6 +171,26 @@ export function BlackBoxStageHero({
   const accentStyle = {
     '--hero-accent': profile.accentHex,
   } as CSSProperties;
+
+  const handleAuthSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    if (authMode === 'register') {
+      void onRegister({
+        display_alias: displayAlias.trim(),
+        email: email.trim(),
+        password,
+      }).then(() => {
+        setPassword('');
+      });
+    } else {
+      void onLogin({
+        email: email.trim(),
+        password,
+      }).then(() => {
+        setPassword('');
+      });
+    }
+  };
 
   return (
     <section
@@ -188,47 +229,167 @@ export function BlackBoxStageHero({
 
             <p className="hero-lead">{profile.heroLead}</p>
 
-            {/* Real Student Identity Onboarding Bar */}
-            <div
-              className="hero-identity-bar"
-              role="group"
-              aria-label="Personalize your workspace profile"
-            >
-              <div className="identity-field">
-                <label htmlFor="hero-student-name" className="identity-label">
-                  Your Name
-                </label>
-                <input
-                  id="hero-student-name"
-                  type="text"
-                  className="identity-input"
-                  data-testid="student-name-input"
-                  value={studentName}
-                  maxLength={48}
-                  placeholder="Enter your name"
-                  onChange={(event) => {
-                    onChangeStudentName(event.target.value);
-                  }}
-                />
+            {/* Real Authenticated Student Onboarding & Session Bar */}
+            {currentUser !== null ? (
+              <div
+                className="hero-identity-bar"
+                data-testid="hero-signed-in-bar"
+                role="region"
+                aria-label="Active student account session"
+              >
+                <div className="auth-signed-in-row">
+                  <div className="auth-signed-in-meta">
+                    <span className="auth-signed-in-name" data-testid="signed-in-alias">
+                      {currentUser.display_alias}
+                    </span>
+                    <span className="auth-signed-in-email">{currentUser.email}</span>
+                  </div>
+                  <div className="auth-mode-switch">
+                    <span className="badge badge-verified">Session Active</span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      data-testid="auth-logout-button"
+                      disabled={authBusy}
+                      onClick={() => {
+                        void onLogout();
+                      }}
+                    >
+                      {authBusy ? 'Signing Out...' : 'Sign Out'}
+                    </button>
+                  </div>
+                </div>
               </div>
-              <div className="identity-field">
-                <label htmlFor="hero-student-role" className="identity-label">
-                  College or Role
-                </label>
-                <input
-                  id="hero-student-role"
-                  type="text"
-                  className="identity-input"
-                  data-testid="student-role-input"
-                  value={studentRole}
-                  maxLength={64}
-                  placeholder="e.g. IIT Delhi · Student"
-                  onChange={(event) => {
-                    onChangeStudentRole(event.target.value);
-                  }}
-                />
-              </div>
-            </div>
+            ) : (
+              <form
+                className="hero-identity-bar"
+                data-testid="hero-auth-form"
+                aria-label="Student account sign in or registration"
+                onSubmit={handleAuthSubmit}
+              >
+                <div className="auth-bar-header">
+                  <span className="identity-label">
+                    {authMode === 'register'
+                      ? 'Create Your Student Account'
+                      : 'Sign In to Your Workspace'}
+                  </span>
+                  <div className="auth-mode-switch" role="group" aria-label="Account mode">
+                    <button
+                      type="button"
+                      className={`auth-mode-btn${authMode === 'register' ? ' auth-mode-btn-active' : ''}`}
+                      data-testid="auth-mode-register"
+                      aria-pressed={authMode === 'register'}
+                      onClick={() => {
+                        setAuthMode('register');
+                      }}
+                    >
+                      Create Account
+                    </button>
+                    <button
+                      type="button"
+                      className={`auth-mode-btn${authMode === 'login' ? ' auth-mode-btn-active' : ''}`}
+                      data-testid="auth-mode-login"
+                      aria-pressed={authMode === 'login'}
+                      onClick={() => {
+                        setAuthMode('login');
+                      }}
+                    >
+                      Sign In
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  className={`auth-fields-grid${authMode === 'register' ? ' auth-fields-grid-three' : ''}`}
+                >
+                  {authMode === 'register' && (
+                    <div className="identity-field">
+                      <label htmlFor="auth-alias-input" className="identity-label">
+                        Full Name
+                      </label>
+                      <input
+                        id="auth-alias-input"
+                        type="text"
+                        className="identity-input"
+                        data-testid="auth-alias-input"
+                        value={displayAlias}
+                        minLength={2}
+                        maxLength={64}
+                        required
+                        placeholder="e.g. Rohan Verma"
+                        onChange={(event) => {
+                          setDisplayAlias(event.target.value);
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  <div className="identity-field">
+                    <label htmlFor="auth-email-input" className="identity-label">
+                      Email
+                    </label>
+                    <input
+                      id="auth-email-input"
+                      type="email"
+                      className="identity-input"
+                      data-testid="auth-email-input"
+                      value={email}
+                      required
+                      autoComplete="email"
+                      placeholder="you@campus.edu"
+                      onChange={(event) => {
+                        setEmail(event.target.value);
+                      }}
+                    />
+                  </div>
+
+                  <div className="identity-field">
+                    <label htmlFor="auth-password-input" className="identity-label">
+                      Password (12+ chars)
+                    </label>
+                    <input
+                      id="auth-password-input"
+                      type="password"
+                      className="identity-input"
+                      data-testid="auth-password-input"
+                      value={password}
+                      minLength={authMode === 'register' ? 12 : 1}
+                      maxLength={128}
+                      required
+                      autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                      placeholder="Min. 12 characters"
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="auth-bar-actions">
+                  <p className="auth-bar-hint">
+                    Start clean at 0 streak—earn every badge through verified speaking runs.
+                  </p>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    data-testid="auth-submit-button"
+                    disabled={authBusy}
+                  >
+                    {authBusy
+                      ? 'Authenticating...'
+                      : authMode === 'register'
+                        ? 'Create Free Account'
+                        : 'Sign In'}
+                  </button>
+                </div>
+
+                {authError !== null && (
+                  <p className="auth-error-text" role="alert" data-testid="auth-error-message">
+                    {authError}
+                  </p>
+                )}
+              </form>
+            )}
 
             <div className="hero-actions">
               <a className="btn btn-primary" href={profile.featuredModule.ctaHref}>
@@ -249,7 +410,10 @@ export function BlackBoxStageHero({
             <StageSpotlightCanvas accentHex={profile.accentHex} animate={allowMotion} />
             <div className="hero-stage-caption">
               <span>Private rehearsal · Instant pace &amp; clarity coaching</span>
-              <span>Active profile: {studentName.trim() || 'Guest Builder'}</span>
+              <span>
+                Active profile:{' '}
+                {currentUser !== null ? currentUser.display_alias : 'Guest Preview'}
+              </span>
             </div>
           </div>
         </div>

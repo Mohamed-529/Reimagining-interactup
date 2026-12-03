@@ -244,22 +244,108 @@ h2[id] {
   margin-bottom: var(--space-4);
 }
 
-/* Inline Student Identity Onboarding Strip */
+/* Inline Student Identity & Authenticated Account Bar */
 .hero-identity-bar {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
-  padding: 0.9rem 1rem;
+  padding: 0.95rem 1.05rem;
   margin-bottom: var(--space-5);
-  background: rgba(16, 20, 28, 0.76);
+  background: rgba(16, 20, 28, 0.78);
   border: 1px solid rgba(148, 163, 184, 0.22);
   border-radius: var(--radius-md);
 }
 
-@media (max-width: 600px) {
-  .hero-identity-bar {
+.auth-bar-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.auth-mode-switch {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.auth-mode-btn {
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 6px;
+  padding: 0.28rem 0.65rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-mode-btn-active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: var(--text-primary);
+}
+
+.auth-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.auth-fields-grid-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 720px) {
+  .auth-fields-grid,
+  .auth-fields-grid-three {
     grid-template-columns: 1fr;
   }
+}
+
+.auth-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.auth-bar-hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.auth-signed-in-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.auth-signed-in-meta {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.auth-signed-in-name {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.auth-signed-in-email {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.auth-error-text {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: #fda4af;
 }
 
 .identity-field {

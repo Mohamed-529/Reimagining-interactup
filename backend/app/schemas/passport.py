@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -33,9 +33,10 @@ class StrictBaseModel(BaseModel):
 
 
 class PassportIssueRequest(StrictBaseModel):
-    """Input required to mint a student's full SD-JWT Growth Passport."""
+    """Internal server-side DTO used exclusively to mint an SD-JWT from persisted DB state."""
 
     student_id: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    college_id: Annotated[str, Field(min_length=3, max_length=64)] | None = None
     display_alias: str = Field(min_length=2, max_length=64)
     fluency_tier: FluencyTier
     streak_count: int = Field(ge=0, le=3650)
@@ -44,25 +45,13 @@ class PassportIssueRequest(StrictBaseModel):
     # Private fields: hashed as salted SD-JWT disclosures, NEVER exposed in recruiter presentations
     private_demerit_points: int = Field(ge=0, le=1000)
     private_demerit_notes: list[str] = Field(default_factory=list, max_length=20)
-    private_email: str = Field(min_length=5, max_length=254)
-
-
-class PassportIssueResponse(StrictBaseModel):
-    """Response returned when a Growth Passport is issued to the student holder."""
-
-    passport_id: str
-    issuer: str
-    full_sd_jwt: str
-    public_presentation_token: str
-    public_passport_url: str
-    disclosed_claims: list[str]
-    hidden_claims: list[str]
+    private_email: Annotated[str, Field(min_length=5, max_length=254)] | None = None
 
 
 class PassportPresentRequest(StrictBaseModel):
-    """Request to derive a selective-disclosure recruiter token from a holder SD-JWT."""
+    """Authenticated student request to derive a selective-disclosure token by passport_id."""
 
-    full_sd_jwt: str = Field(min_length=20, max_length=16384)
+    passport_id: str = Field(min_length=6, max_length=64, pattern=r"^gp_[a-zA-Z0-9_-]+$")
     disclose_claims: list[PublicDisclosableClaim] = Field(
         default_factory=lambda: ["fluency_tier", "streak_count", "appreciation_points"],
         min_length=1,
@@ -73,9 +62,18 @@ class PassportPresentRequest(StrictBaseModel):
 class PassportPresentResponse(StrictBaseModel):
     """Derived selective-disclosure presentation safe to share with recruiters."""
 
+    passport_id: str
     public_presentation_token: str
     public_passport_url: str
     disclosed_claims: list[str]
+
+
+class PassportRevokeResponse(StrictBaseModel):
+    """Confirmation returned when a Growth Passport credential is revoked server-side."""
+
+    passport_id: str
+    status: Literal["revoked"] = "revoked"
+    revoked_at: str
 
 
 class PassportVerifyRequest(StrictBaseModel):
@@ -88,8 +86,10 @@ class PassportVerifyResponse(StrictBaseModel):
     """Cryptographically verified public claims decoded for a recruiter."""
 
     verified: bool
+    passport_id: str
     issuer: str
     subject: str
+    college_id: str | None = None
     display_alias: str
     disclosed_claims: dict[str, str | int | list[str]]
     hidden_digest_count: int
@@ -114,18 +114,11 @@ class SpeakerBoothAnalyzeResponse(StrictBaseModel):
 
 
 class SpeakerBoothStreamRequest(StrictBaseModel):
-    """Strict input for the Server-Sent Events 30s AI Speaker Booth diagnostic stream."""
+    """Strict input for the authenticated SSE 30s AI Speaker Booth diagnostic stream."""
 
     topic: str = Field(min_length=3, max_length=240)
     transcript: str = Field(min_length=5, max_length=5000)
     duration_seconds: float = Field(gt=0.5, le=120.0)
-    student_id: str = Field(
-        default="stu_ananya_2026",
-        min_length=3,
-        max_length=64,
-        pattern=r"^[a-zA-Z0-9_-]+$",
-    )
-    display_alias: str = Field(default="Ananya K.", min_length=2, max_length=64)
 
 
 class SpeakerBoothStreamEvent(StrictBaseModel):
@@ -142,28 +135,13 @@ class SpeakerBoothStreamEvent(StrictBaseModel):
     confidence_tier: FluencyTier
     actionable_coach_tip: str
     latency_ms: float = Field(ge=0.0)
+    session_id: str | None = None
 
 
 class SpeakerBadgeMintRequest(StrictBaseModel):
-    """Strict payload to mint a verified Speaker Booth badge into an SD-JWT Growth Passport."""
+    """Strict anti-forgery request accepting ONLY a verified persisted speaker session_id."""
 
-    student_id: str = Field(
-        default="stu_ananya_2026",
-        min_length=3,
-        max_length=64,
-        pattern=r"^[a-zA-Z0-9_-]+$",
-    )
-    display_alias: str = Field(default="Ananya K.", min_length=2, max_length=64)
-    fluency_tier: FluencyTier
-    clarity_score: int = Field(ge=0, le=100)
-    confidence_score: int = Field(ge=0, le=100)
-    wpm: float = Field(ge=0.0, le=400.0)
-    streak_count: int = Field(default=43, ge=1, le=3650)
-    appreciation_points: int = Field(default=1340, ge=0, le=1_000_000)
-    circle_badges: list[str] = Field(
-        default_factory=lambda: ["30s Speaker Booth", "Fluency Debates"],
-        max_length=12,
-    )
+    session_id: str = Field(min_length=6, max_length=64, pattern=r"^ses_[a-zA-Z0-9_-]+$")
 
 
 class PublicPassportMintResponse(StrictBaseModel):
@@ -185,6 +163,7 @@ class StudentPublicStateResponse(StrictBaseModel):
     """Persisted public student journey state (strictly excludes private demerits & PII)."""
 
     student_id: str
+    college_id: str | None = None
     display_alias: str
     joined_circles: list[CircleId]
     earned_badges: list[str] = Field(default_factory=list)
@@ -205,7 +184,7 @@ class CircleMembershipRequest(StrictBaseModel):
 
 
 class StreakUpdateRequest(StrictBaseModel):
-    """Request to persist a Pause-on-Loss streak match outcome."""
+    """Admin-only match adjudication payload for Pause-on-Loss streak outcomes."""
 
     outcome: Literal["win", "loss"]
 
@@ -213,7 +192,7 @@ class StreakUpdateRequest(StrictBaseModel):
 class HealthResponse(StrictBaseModel):
     """Service readiness payload."""
 
-    status: Literal["ok"]
+    status: Literal["ok", "unavailable"]
     service: str
     version: str
     environment: str

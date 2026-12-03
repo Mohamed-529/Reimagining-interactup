@@ -6,3 +6,4 @@ pydantic-settings>=2.7.0,<3.0.0
 sd-jwt>=0.10.4,<1.0.0
 jwcrypto>=1.5.6,<2.0.0
 slowapi>=0.1.9,<1.0.0
+argon2-cffi>=23.1.0,<26.0.0

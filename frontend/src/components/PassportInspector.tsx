@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { motion } from 'framer-motion';
-import { mintStudentPassport, verifyGrowthPassport } from '../lib/api';
+import { mintMyPassport, verifyGrowthPassport } from '../lib/api';
 import type { VerifiedPassportSnapshot } from '../types/passport';
 
 interface PassportInspectorProps {
@@ -10,11 +10,10 @@ interface PassportInspectorProps {
 }
 
 const DEFAULT_PUBLIC_PREVIEW = {
-  student_id: 'stu_ananya_2026',
-  fluency_tier: 'Keynote',
-  streak_count: 42,
-  appreciation_points: 1280,
-  circle_badges: ['Fluency Debates', 'Startup Launchpad'],
+  fluency_tier: 'Foundations',
+  streak_count: 0,
+  appreciation_points: 0,
+  circle_badges: [] as readonly string[],
 } as const;
 
 type LocalStatus = 'idle' | 'loading' | 'offline';
@@ -30,7 +29,7 @@ export function PassportInspector({
   const handleMintAndVerify = async (): Promise<void> => {
     setLocalStatus('loading');
     try {
-      const issued = await mintStudentPassport(DEFAULT_PUBLIC_PREVIEW.student_id);
+      const issued = await mintMyPassport();
       const verified = await verifyGrowthPassport(issued.public_presentation_token);
       onPassportUpdated({ issued, verified, source: 'inspector' });
       setLocalStatus('idle');

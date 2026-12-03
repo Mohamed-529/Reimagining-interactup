@@ -18,6 +18,10 @@ services:
         sync: false
       - key: MONGODB_DB_NAME
         value: interactup_nexus
+      - key: ALLOW_IN_MEMORY_FALLBACK
+        value: "false"
+      - key: SESSION_SECRET
+        sync: false
       - key: CORS_ORIGINS
         value: https://interactup-nexus-3d.vercel.app
       - key: PUBLIC_FRONTEND_URL
@@ -34,3 +38,11 @@ services:
         value: 10/minute
       - key: PASSPORT_ISSUE_RATE_LIMIT
         value: 30/minute
+      - key: PASSPORT_VERIFY_RATE_LIMIT
+        value: 60/minute
+      - key: STUDENT_MUTATION_RATE_LIMIT
+        value: 30/minute
+      - key: AUTH_LOGIN_RATE_LIMIT
+        value: 10/minute
+      - key: AUTH_REGISTER_RATE_LIMIT
+        value: 5/minute

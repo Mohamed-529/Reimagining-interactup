@@ -9,40 +9,38 @@ import { SplitScrollStory } from './components/storytelling/SplitScrollStory';
 import { useBatteryAdaptiveMotion } from './hooks/useBatteryAdaptiveMotion';
 import { useLenisSmoothScroll } from './hooks/useLenisSmoothScroll';
 import {
-  fetchStudentState,
-  recordStreakOutcome,
-  updateStudentCircle,
+  ApiRequestError,
+  fetchCurrentUser,
+  fetchMyStudentState,
+  hasActiveCsrfCookie,
+  loginUser,
+  logoutUser,
+  pauseMyStreak,
+  registerStudent,
+  updateMyCircle,
 } from './lib/api';
 import type {
   AudienceId,
+  AuthLoginRequest,
+  AuthRegisterRequest,
+  AuthUserResponse,
   CircleId,
+  FluencyTier,
   StudentPublicStateResponse,
   VerifiedPassportSnapshot,
 } from './types/passport';
 
-const DEFAULT_STUDENT_ID = 'stu_ananya_2026';
-const STUDENT_ID_RE = /^[a-zA-Z0-9_-]{3,64}$/;
-
-function resolveActiveStudentId(): string {
-  if (typeof window === 'undefined') {
-    return DEFAULT_STUDENT_ID;
-  }
-  const param = new URLSearchParams(window.location.search).get('student');
-  if (param !== null && STUDENT_ID_RE.test(param)) {
-    return param;
-  }
-  return DEFAULT_STUDENT_ID;
-}
-
 export function App(): ReactNode {
-  const [activeStudentId] = useState<string>(() => resolveActiveStudentId());
-  const [studentName, setStudentName] = useState<string>('Ananya Kapoor');
-  const [studentRole, setStudentRole] = useState<string>('IIT Delhi · Computer Science');
+  const [currentUser, setCurrentUser] = useState<AuthUserResponse | null>(null);
+  const [authBusy, setAuthBusy] = useState<boolean>(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [audienceId, setAudienceId] = useState<AudienceId>('students');
-  const [joinedCircles, setJoinedCircles] = useState<readonly CircleId[]>(['fluency-debates']);
-  const [streakCount, setStreakCount] = useState<number>(42);
+  const [joinedCircles, setJoinedCircles] = useState<readonly CircleId[]>([]);
+  const [earnedBadges, setEarnedBadges] = useState<readonly string[]>([]);
+  const [fluencyTier, setFluencyTier] = useState<FluencyTier>('Foundations');
+  const [streakCount, setStreakCount] = useState<number>(0);
   const [streakPaused, setStreakPaused] = useState<boolean>(false);
-  const [appreciationPoints, setAppreciationPoints] = useState<number>(1280);
+  const [appreciationPoints, setAppreciationPoints] = useState<number>(0);
   const [verifiedPassport, setVerifiedPassport] = useState<VerifiedPassportSnapshot | null>(null);
   const [passportDirty, setPassportDirty] = useState<boolean>(false);
   const mutationQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -56,30 +54,123 @@ export function App(): ReactNode {
 
   const flushStudentMutations = (): Promise<void> => mutationQueueRef.current;
 
+  const resetStudentState = (): void => {
+    setJoinedCircles([]);
+    setEarnedBadges([]);
+    setFluencyTier('Foundations');
+    setStreakCount(0);
+    setStreakPaused(false);
+    setAppreciationPoints(0);
+    setVerifiedPassport(null);
+    setPassportDirty(false);
+  };
+
   const applyStudentState = (state: StudentPublicStateResponse): void => {
     setJoinedCircles(state.joined_circles);
+    setEarnedBadges(state.earned_badges);
+    setFluencyTier(state.fluency_tier);
     setStreakCount(state.streak_count);
     setStreakPaused(state.streak_paused);
     setAppreciationPoints(state.appreciation_points);
   };
 
+  const refreshMyStudentState = async (): Promise<void> => {
+    const state = await fetchMyStudentState();
+    applyStudentState(state);
+  };
+
+  // Hydrate an existing authenticated server-side session across page reloads
   useEffect(() => {
-    let cancelled = false;
-    void fetchStudentState(activeStudentId)
-      .then((state) => {
-        if (!cancelled) {
-          applyStudentState(state);
+    if (!hasActiveCsrfCookie()) {
+      return;
+    }
+    const controller = new AbortController();
+    const isAborted = (): boolean => controller.signal.aborted;
+
+    void fetchCurrentUser()
+      .then(async (user) => {
+        if (isAborted()) {
+          return;
+        }
+        setCurrentUser(user);
+        if (user.role === 'student') {
+          const studentState = await fetchMyStudentState();
+          if (!isAborted()) {
+            applyStudentState(studentState);
+          }
         }
       })
       .catch(() => {
-        // Keep initial state cleanly when frontend is previewed standalone without backend.
+        if (!isAborted()) {
+          setCurrentUser(null);
+          resetStudentState();
+        }
       });
+
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [activeStudentId]);
+  }, []);
+
+  const handleRegister = async (payload: AuthRegisterRequest): Promise<void> => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      const session = await registerStudent(payload);
+      setCurrentUser(session.user);
+      setVerifiedPassport(null);
+      await refreshMyStudentState();
+    } catch (error) {
+      setAuthError(
+        error instanceof ApiRequestError
+          ? error.detail
+          : 'Unable to create account right now. Please try again.',
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleLogin = async (payload: AuthLoginRequest): Promise<void> => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      const session = await loginUser(payload);
+      setCurrentUser(session.user);
+      setVerifiedPassport(null);
+      if (session.user.role === 'student') {
+        await refreshMyStudentState();
+      }
+    } catch (error) {
+      setAuthError(
+        error instanceof ApiRequestError
+          ? error.detail
+          : 'Invalid email or password.',
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleLogout = async (): Promise<void> => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      await logoutUser();
+    } catch {
+      // Clear local session view regardless of transient network errors
+    } finally {
+      setCurrentUser(null);
+      resetStudentState();
+      setAuthBusy(false);
+    }
+  };
 
   const handleToggleJoinCircle = (circleId: CircleId): void => {
+    if (currentUser === null) {
+      setAuthError('Create an account or sign in above to join campus circles.');
+      return;
+    }
     const action = joinedCircles.includes(circleId) ? 'leave' : 'join';
     setJoinedCircles((current) =>
       action === 'leave' ? current.filter((id) => id !== circleId) : [...current, circleId],
@@ -88,41 +179,37 @@ export function App(): ReactNode {
 
     enqueueMutation(async () => {
       try {
-        const persisted = await updateStudentCircle(activeStudentId, circleId, action);
+        const persisted = await updateMyCircle(circleId, action);
         applyStudentState(persisted);
       } catch {
-        // Retain optimistic UI if offline
-      }
-    });
-  };
-
-  const handleWinMatch = (): void => {
-    setStreakCount((prev) => prev + 1);
-    setAppreciationPoints((prev) => prev + 35);
-    setStreakPaused(false);
-    setPassportDirty(true);
-
-    enqueueMutation(async () => {
-      try {
-        const persisted = await recordStreakOutcome(activeStudentId, 'win');
-        applyStudentState(persisted);
-      } catch {
-        // Retain optimistic UI if offline
+        await refreshMyStudentState().catch(() => undefined);
       }
     });
   };
 
   const handlePauseOnLoss = (): void => {
+    if (currentUser === null) {
+      return;
+    }
     setStreakPaused(true);
 
     enqueueMutation(async () => {
       try {
-        const persisted = await recordStreakOutcome(activeStudentId, 'loss');
+        const persisted = await pauseMyStreak();
         applyStudentState(persisted);
       } catch {
-        // Retain optimistic UI if offline
+        await refreshMyStudentState().catch(() => undefined);
       }
     });
+  };
+
+  const handleSessionCompleted = async (): Promise<void> => {
+    setPassportDirty(true);
+    try {
+      await refreshMyStudentState();
+    } catch {
+      // Keep current metrics visible if refresh is interrupted
+    }
   };
 
   const handlePassportUpdated = (snapshot: VerifiedPassportSnapshot): void => {
@@ -136,7 +223,30 @@ export function App(): ReactNode {
     if (typeof verifiedPoints === 'number') {
       setAppreciationPoints(verifiedPoints);
     }
+    const verifiedTier = snapshot.verified.disclosed_claims['fluency_tier'];
+    if (
+      verifiedTier === 'Foundations' ||
+      verifiedTier === 'Articulate' ||
+      verifiedTier === 'Persuasive' ||
+      verifiedTier === 'Keynote'
+    ) {
+      setFluencyTier(verifiedTier);
+    }
   };
+
+  const handlePassportRevoked = (): void => {
+    setVerifiedPassport(null);
+    setPassportDirty(true);
+  };
+
+  const activeStudentName = currentUser?.display_alias ?? 'Guest Builder';
+  const activeStudentId = currentUser?.student_id ?? 'unauthenticated-preview';
+  const activeStudentRole =
+    currentUser !== null
+      ? currentUser.college_id === 'col_independent' || currentUser.college_id === null
+        ? 'Independent Student Workspace'
+        : `Campus Tenant · ${currentUser.college_id}`
+      : 'Sign in above to save verified progress';
 
   return (
     <>
@@ -173,10 +283,12 @@ export function App(): ReactNode {
         <BlackBoxStageHero
           activeAudience={audienceId}
           motionBudget={motionBudget}
-          studentName={studentName}
-          studentRole={studentRole}
-          onChangeStudentName={setStudentName}
-          onChangeStudentRole={setStudentRole}
+          currentUser={currentUser}
+          authBusy={authBusy}
+          authError={authError}
+          onRegister={handleRegister}
+          onLogin={handleLogin}
+          onLogout={handleLogout}
         />
 
         <AudienceMorphShell
@@ -195,28 +307,30 @@ export function App(): ReactNode {
         />
 
         <SpeakerBooth
-          studentId={activeStudentId}
-          studentName={studentName}
+          isAuthenticated={currentUser !== null}
+          studentName={activeStudentName}
           motionBudget={motionBudget}
-          joinedCircles={joinedCircles}
+          onSessionCompleted={handleSessionCompleted}
           onPassportMinted={handlePassportUpdated}
         />
 
         <RecruiterVerifierPortal
-          studentId={activeStudentId}
-          studentName={studentName}
-          studentRole={studentRole}
+          isAuthenticated={currentUser !== null}
+          studentName={activeStudentName}
+          studentRole={activeStudentRole}
+          fluencyTier={fluencyTier}
           reducedMotion={motionBudget.reducedMotion}
           joinedCircles={joinedCircles}
+          earnedBadges={earnedBadges}
           externalPassport={verifiedPassport}
           streakCount={streakCount}
           streakPaused={streakPaused}
           appreciationPoints={appreciationPoints}
           passportDirty={passportDirty}
-          onWinMatch={handleWinMatch}
           onPauseOnLoss={handlePauseOnLoss}
           onBeforeMint={flushStudentMutations}
           onPassportUpdated={handlePassportUpdated}
+          onPassportRevoked={handlePassportRevoked}
         />
       </main>
 
@@ -233,7 +347,7 @@ export function App(): ReactNode {
         streakCount={streakCount}
         joinedCircles={joinedCircles}
         studentId={activeStudentId}
-        studentName={studentName}
+        studentName={activeStudentName}
       />
     </>
   );

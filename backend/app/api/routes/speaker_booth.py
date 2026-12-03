@@ -1,4 +1,4 @@
-"""Rate-limited AI Speaker Booth diagnostic endpoints (JSON, SSE streaming & SD-JWT badge mint)."""
+"""Authenticated, rate-limited AI Speaker Booth diagnostics & DB-derived SD-JWT badge mint."""
 
 from __future__ import annotations
 
@@ -6,17 +6,20 @@ import asyncio
 import re
 import time
 from collections.abc import AsyncIterator
+from typing import Annotated
 
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 
+from app.core.auth import AuthenticatedUser, require_roles
 from app.core.config import get_settings
-from app.core.security import (
-    limiter,
-    passport_authority,
-    set_passport_session_cookie,
+from app.core.security import limiter, passport_authority
+from app.db.mongodb import (
+    CIRCLE_ID_TO_BADGE,
+    DEFAULT_INDEPENDENT_COLLEGE_ID,
+    StudentNotFoundError,
+    mongo_manager,
 )
-from app.db.mongodb import CIRCLE_ID_TO_BADGE, mongo_manager
 from app.schemas.passport import (
     FluencyTier,
     PassportIssueRequest,
@@ -29,6 +32,8 @@ from app.schemas.passport import (
 )
 
 router = APIRouter(prefix="/speaker-booth", tags=["speaker-booth"])
+
+_STUDENT_CSRF_GUARD = require_roles("student", require_csrf=True)
 
 FILLER_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("um", re.compile(r"\bum+\b", re.IGNORECASE)),
@@ -45,6 +50,19 @@ SPEAKER_BADGE_PUBLIC_CLAIMS: tuple[str, ...] = (
     "appreciation_points",
     "circle_badges",
 )
+
+MIN_STREAK_QUALIFYING_WORDS = 15
+MIN_STREAK_QUALIFYING_CLARITY = 50
+
+
+def _require_student_identity(current_user: AuthenticatedUser) -> tuple[str, str]:
+    if not current_user.student_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Authenticated account is not linked to a student profile.",
+        )
+    college_id = current_user.college_id or DEFAULT_INDEPENDENT_COLLEGE_ID
+    return current_user.student_id, college_id
 
 
 def _classify_fluency_tier(wpm: float, filler_ratio: float) -> FluencyTier:
@@ -126,6 +144,7 @@ def _format_sse_frame(event: SpeakerBoothStreamEvent) -> str:
 async def analyze_speech_chunk(
     request: Request,  # noqa: ARG001 - required by SlowAPI limiter
     payload: SpeakerBoothAnalyzeRequest,
+    _current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_CSRF_GUARD)],
 ) -> SpeakerBoothAnalyzeResponse:
     """Analyze a single transcript chunk for WPM pace, filler words, and confidence score."""
     wpm, detected_fillers, _, confidence_score, tier, _ = _compute_metrics(
@@ -147,11 +166,18 @@ async def analyze_speech_chunk(
 async def analyze_speech_stream(
     request: Request,  # noqa: ARG001 - required by SlowAPI limiter
     payload: SpeakerBoothStreamRequest,
+    current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_CSRF_GUARD)],
 ) -> StreamingResponse:
-    """Stream progressive AI Speaker Booth diagnostics via Server-Sent Events in <250ms."""
+    """Stream progressive AI Speaker Booth diagnostics via SSE and persist a verified session."""
+    student_id, college_id = _require_student_identity(current_user)
+    vault = await mongo_manager.get_student_vault(student_id=student_id, college_id=college_id)
+    if vault is None:
+        raise StudentNotFoundError(student_id)
+
     started = time.perf_counter()
     segments = _split_progressive_segments(payload.transcript)
     total_chunks = len(segments)
+    total_word_count = len(re.findall(r"[A-Za-z0-9']+", payload.transcript))
 
     async def event_generator() -> AsyncIterator[str]:
         for idx, cumulative_text in enumerate(segments, start=1):
@@ -164,6 +190,27 @@ async def analyze_speech_stream(
             latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
             is_final = idx == total_chunks
             event_type = "final_summary" if is_final else "chunk_metrics"
+            persisted_session_id: str | None = None
+
+            if is_final:
+                qualifies_for_streak = (
+                    clarity >= MIN_STREAK_QUALIFYING_CLARITY
+                    and total_word_count >= MIN_STREAK_QUALIFYING_WORDS
+                )
+                saved_session = await mongo_manager.record_speaker_session(
+                    student_id=student_id,
+                    college_id=college_id,
+                    topic=payload.topic,
+                    wpm=wpm,
+                    filler_count=len(fillers),
+                    clarity_score=clarity,
+                    confidence_score=confidence,
+                    confidence_tier=tier,
+                    latency_ms=latency_ms,
+                    advance_streak=qualifies_for_streak,
+                )
+                persisted_session_id = str(saved_session["session_id"])
+
             event = SpeakerBoothStreamEvent(
                 event_type=event_type,
                 chunk_index=idx,
@@ -176,19 +223,8 @@ async def analyze_speech_stream(
                 confidence_tier=tier,
                 actionable_coach_tip=coach_tip,
                 latency_ms=latency_ms,
+                session_id=persisted_session_id,
             )
-            if is_final:
-                await mongo_manager.record_speaker_session(
-                    student_id=payload.student_id,
-                    display_alias=payload.display_alias,
-                    topic=payload.topic,
-                    wpm=wpm,
-                    filler_count=len(fillers),
-                    clarity_score=clarity,
-                    confidence_score=confidence,
-                    confidence_tier=tier,
-                    latency_ms=latency_ms,
-                )
             yield _format_sse_frame(event)
             if not is_final:
                 await asyncio.sleep(0.012)
@@ -204,43 +240,61 @@ async def analyze_speech_stream(
     )
 
 
-async def mint_speaker_badge_passport(
+@router.post(
+    "/mint-badge",
+    response_model=PublicPassportMintResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+@limiter.limit(lambda: get_settings().passport_issue_rate_limit)
+async def mint_speaker_booth_badge(
+    request: Request,  # noqa: ARG001 - required by SlowAPI limiter
     payload: SpeakerBadgeMintRequest,
-    response: Response,
+    current_user: Annotated[AuthenticatedUser, Depends(_STUDENT_CSRF_GUARD)],
 ) -> PublicPassportMintResponse:
-    """Mint a verified Speaker Booth badge into an SD-JWT using persisted MongoDB student state."""
-    vault = await mongo_manager.get_or_create_student_vault(
-        student_id=payload.student_id,
-        display_alias=payload.display_alias,
+    """Mint an ES256 SD-JWT Growth Passport strictly from a persisted, owned speaker session."""
+    student_id, college_id = _require_student_identity(current_user)
+    session_doc = await mongo_manager.get_speaker_session_by_id(
+        session_id=payload.session_id,
+        student_id=student_id,
+        college_id=college_id,
     )
+    if session_doc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Verified speaking session not found.",
+        )
 
-    badge_label = f"Speaker Booth · {payload.fluency_tier} ({payload.clarity_score}% Clarity)"
+    vault = await mongo_manager.get_student_vault(student_id=student_id, college_id=college_id)
+    if vault is None:
+        raise StudentNotFoundError(student_id)
+
+    verified_tier: FluencyTier = session_doc["confidence_tier"]
+    verified_clarity = int(session_doc["clarity_score"])
+    badge_label = f"Speaker Booth · {verified_tier} ({verified_clarity}% Clarity)"
+
     persisted_earned = await mongo_manager.record_earned_badge(
-        student_id=payload.student_id,
+        student_id=student_id,
         badge_label=badge_label,
-        display_alias=payload.display_alias,
+        college_id=college_id,
     )
     persisted_circle_badges = [
         CIRCLE_ID_TO_BADGE.get(cid, cid) for cid in vault.get("joined_circles", [])
     ]
-    unique_badges = list(
-        dict.fromkeys([*persisted_earned, *persisted_circle_badges, *payload.circle_badges])
-    )[:12]
+    unique_badges = list(dict.fromkeys([*persisted_earned, *persisted_circle_badges]))[:12]
 
-    effective_streak = max(int(vault["streak_count"]), payload.streak_count)
-    effective_points = max(int(vault["appreciation_points"]), payload.appreciation_points)
-
+    raw_private_email = vault.get("private_email")
     issue_payload = PassportIssueRequest(
         student_id=str(vault["student_id"]),
+        college_id=str(vault.get("college_id") or college_id),
         display_alias=str(vault["display_alias"]),
-        fluency_tier=payload.fluency_tier,
-        streak_count=effective_streak,
-        appreciation_points=effective_points,
+        fluency_tier=verified_tier,
+        streak_count=int(vault["streak_count"]),
+        appreciation_points=int(vault["appreciation_points"]),
         circle_badges=unique_badges,
         # Strictly read from server vault / MongoDB — never supplied by or echoed to frontend
         private_demerit_points=int(vault["private_demerit_points"]),
         private_demerit_notes=list(vault["private_demerit_notes"]),
-        private_email=str(vault["private_email"]),
+        private_email=str(raw_private_email) if raw_private_email is not None else None,
     )
 
     passport_id, full_sd_jwt = passport_authority.issue_growth_passport(issue_payload)
@@ -254,6 +308,7 @@ async def mint_speaker_badge_passport(
     await mongo_manager.save_passport_record(
         passport_id=passport_id,
         student_id=issue_payload.student_id,
+        college_id=str(issue_payload.college_id or college_id),
         issuer_credential=full_sd_jwt,
         public_presentation_token=public_token,
         fluency_tier=issue_payload.fluency_tier,
@@ -261,7 +316,6 @@ async def mint_speaker_badge_passport(
         appreciation_points=issue_payload.appreciation_points,
         circle_badges=issue_payload.circle_badges,
     )
-    set_passport_session_cookie(response=response, passport_id=passport_id)
 
     return PublicPassportMintResponse(
         passport_id=passport_id,
@@ -275,18 +329,3 @@ async def mint_speaker_badge_passport(
         appreciation_points=issue_payload.appreciation_points,
         circle_badges=issue_payload.circle_badges,
     )
-
-
-@router.post(
-    "/mint-badge",
-    response_model=PublicPassportMintResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-@limiter.limit(lambda: get_settings().passport_issue_rate_limit)
-async def mint_speaker_booth_badge(
-    request: Request,  # noqa: ARG001 - required by SlowAPI limiter
-    payload: SpeakerBadgeMintRequest,
-    response: Response,
-) -> PublicPassportMintResponse:
-    """Convert a Speaker Booth diagnostic run into a zero-leak ES256 SD-JWT Growth Passport."""
-    return await mint_speaker_badge_passport(payload=payload, response=response)

@@ -15,24 +15,34 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
+from app.api.routes.auth import router as auth_router
+from app.api.routes.colleges import router as colleges_router
 from app.api.routes.health import router as health_router
 from app.api.routes.passport import router as passport_router
 from app.api.routes.speaker_booth import router as speaker_booth_router
 from app.api.routes.students import router as students_router
 from app.core.config import Settings, get_settings
 from app.core.security import install_privacy_log_filters, limiter
-from app.db.mongodb import mongo_manager
+from app.db.mongodb import (
+    CollegeAlreadyExistsError,
+    CollegeNotFoundError,
+    StorageUnavailableError,
+    StudentNotFoundError,
+    mongo_manager,
+)
 
 logger = logging.getLogger("app.http")
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Manage Motor async MongoDB connection lifecycle."""
-    settings = get_settings()
+    settings: Settings = getattr(app.state, "settings", None) or get_settings()
     await mongo_manager.connect(
         mongodb_uri=settings.mongodb_uri,
         db_name=settings.mongodb_db_name,
+        environment=settings.environment,
+        allow_in_memory_fallback=settings.allow_in_memory_fallback,
     )
     try:
         yield
@@ -41,11 +51,13 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 def _sanitize_validation_errors(raw_errors: tuple[Any, ...] | list[Any]) -> list[dict[str, Any]]:
-    """Strip raw input values and private_* field names from 422 validation responses."""
+    """Strip raw input values and private_*/password field names from 422 validation responses."""
     sanitized: list[dict[str, Any]] = []
     for err in raw_errors:
         loc_items = [
-            "[redacted]" if isinstance(part, str) and part.startswith("private_") else part
+            "[redacted]"
+            if isinstance(part, str) and (part.startswith("private_") or "password" in part.lower())
+            else part
             for part in err.get("loc", ())
         ]
         msg = str(err.get("msg", "Validation error"))
@@ -74,10 +86,53 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         redoc_url="/redoc" if settings.environment != "production" else None,
     )
 
+    # Store active settings on app state for lifespan & readiness checks
+    app.state.settings = settings
+
     # SlowAPI rate-limiting state and middleware
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     app.add_middleware(SlowAPIMiddleware)
+
+    @app.exception_handler(StudentNotFoundError)
+    async def student_not_found_exception_handler(
+        _request: Request,
+        _exc: StudentNotFoundError,
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"detail": "Student profile not found."},
+        )
+
+    @app.exception_handler(CollegeNotFoundError)
+    async def college_not_found_exception_handler(
+        _request: Request,
+        _exc: CollegeNotFoundError,
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"detail": "College workspace not found."},
+        )
+
+    @app.exception_handler(CollegeAlreadyExistsError)
+    async def college_exists_exception_handler(
+        _request: Request,
+        _exc: CollegeAlreadyExistsError,
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={"detail": "A college workspace with this slug already exists."},
+        )
+
+    @app.exception_handler(StorageUnavailableError)
+    async def storage_unavailable_exception_handler(
+        _request: Request,
+        _exc: StorageUnavailableError,
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": "Persistent storage is currently unavailable."},
+        )
 
     @app.exception_handler(RequestValidationError)
     async def sanitized_validation_exception_handler(
@@ -101,8 +156,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "Accept"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Accept", "X-CSRF-Token"],
     )
 
     @app.middleware("http")
@@ -115,6 +170,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         return response
 
     api_prefix = "/api/v1"
+    app.include_router(auth_router, prefix=api_prefix)
+    app.include_router(colleges_router, prefix=api_prefix)
     app.include_router(health_router, prefix=api_prefix)
     app.include_router(passport_router, prefix=api_prefix)
     app.include_router(speaker_booth_router, prefix=api_prefix)
