@@ -44,6 +44,7 @@ interface WindowWithSpeechRecognition extends Window {
 
 interface SpeakerBoothProps {
   readonly studentId: string;
+  readonly studentName: string;
   readonly motionBudget: MotionBudgetState;
   readonly joinedCircles: readonly CircleId[];
   readonly onPassportMinted: (snapshot: VerifiedPassportSnapshot) => void;
@@ -51,8 +52,17 @@ interface SpeakerBoothProps {
 
 type BoothStatus = 'idle' | 'recording' | 'streaming' | 'analyzed' | 'error';
 
+const STATUS_LABELS: Record<BoothStatus, string> = {
+  idle: 'Ready to practice',
+  recording: 'Listening to microphone',
+  streaming: 'Analyzing speech',
+  analyzed: 'Coaching ready',
+  error: 'Connection paused',
+};
+
 export function SpeakerBooth({
   studentId,
+  studentName,
   motionBudget,
   joinedCircles,
   onPassportMinted,
@@ -62,7 +72,7 @@ export function SpeakerBooth({
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [status, setStatus] = useState<BoothStatus>('idle');
   const [statusNote, setStatusNote] = useState<string>(
-    'Record live with your microphone or run a 1-click Simulated Pitch Demo for instant <250ms SSE diagnostics.',
+    'Pick a realistic speaking scenario, record live with your microphone, or try a guided practice run.',
   );
   const [streamEvents, setStreamEvents] = useState<readonly SpeakerBoothStreamEvent[]>([]);
   const [latestMetrics, setLatestMetrics] = useState<SpeakerBoothStreamEvent | null>(null);
@@ -172,13 +182,15 @@ export function SpeakerBooth({
     setStatus('streaming');
     setMintedNotice(null);
     setStreamEvents([]);
-    setStatusNote('Streaming live Server-Sent Events diagnostics from FastAPI...');
+    setStatusNote('Analyzing pacing, filler words, and clarity in real time...');
 
     const simulatedBars = Array.from({ length: 28 }, (_, idx) => {
       const norm = idx / 27;
       return 0.25 + Math.sin(norm * Math.PI) * (0.4 + ((idx * 17) % 10) * 0.04);
     });
     drawWaveformBars(simulatedBars, '#f59e0b');
+
+    const safeAlias = studentName.trim().length >= 2 ? studentName.trim() : 'Ananya Kapoor';
 
     try {
       const finalEvent = await streamSpeakerDiagnostics(
@@ -187,7 +199,7 @@ export function SpeakerBooth({
           transcript: pitchTranscript,
           duration_seconds: Math.max(1.0, Number(durationSec.toFixed(1))),
           student_id: studentId,
-          display_alias: 'Ananya K.',
+          display_alias: safeAlias,
         },
         (event) => {
           setStreamEvents((prev) => [...prev, event]);
@@ -199,7 +211,7 @@ export function SpeakerBooth({
       setLatestMetrics(finalEvent);
       setStatus('analyzed');
       setStatusNote(
-        `SSE stream complete in ${String(finalEvent.latency_ms)}ms · ${finalEvent.confidence_tier} tier ready to mint.`,
+        `Analysis complete in ${String(finalEvent.latency_ms)}ms · ${finalEvent.confidence_tier} delivery ready to save to your passport.`,
       );
     } catch {
       if (controller.signal.aborted) {
@@ -207,7 +219,7 @@ export function SpeakerBooth({
       }
       setStatus('error');
       setStatusNote(
-        'Could not reach FastAPI SSE stream (/api/v1/speaker-booth/analyze-stream). Ensure uvicorn is running on :8000.',
+        'Live coaching service is temporarily offline. Start the local backend or try again shortly.',
       );
     }
   };
@@ -336,10 +348,11 @@ export function SpeakerBooth({
     setMintedNotice(null);
 
     const badgeNames = joinedCircles.map((circleId) => INTERACTUP_CIRCLES[circleId].badgeLabel);
+    const safeAlias = studentName.trim().length >= 2 ? studentName.trim() : 'Ananya Kapoor';
     try {
       const issued = await mintSpeakerBoothBadge({
         student_id: studentId,
-        display_alias: 'Ananya K.',
+        display_alias: safeAlias,
         fluency_tier: latestMetrics.confidence_tier,
         clarity_score: latestMetrics.clarity_score,
         confidence_score: latestMetrics.confidence_score,
@@ -351,11 +364,11 @@ export function SpeakerBooth({
       const verified = await verifyGrowthPassport(issued.public_presentation_token);
       onPassportMinted({ issued, verified, source: 'speaker-booth' });
       setMintedNotice(
-        `Minted & ES256-verified ${latestMetrics.confidence_tier} Speaker Booth badge directly into your Growth Passport below.`,
+        `Verified ${latestMetrics.confidence_tier} speaking badge saved directly to ${safeAlias}'s Growth Passport below.`,
       );
     } catch {
       setMintedNotice(
-        'Failed to mint Speaker Booth badge. Ensure FastAPI is running on :8000.',
+        'Could not save badge right now. Please make sure the coaching backend is reachable.',
       );
     } finally {
       setMintingBadge(false);
@@ -367,26 +380,28 @@ export function SpeakerBooth({
     setMintedNotice(null);
   };
 
+  const handleSelectScenario = (index: number): void => {
+    setTopicIndex(index);
+    setMintedNotice(null);
+  };
+
   const remainingSeconds = Math.max(0, 30 - elapsedSeconds);
 
   return (
     <section
       id="speaker-booth-section"
-      className="panel booth-section"
+      className="editorial-section editorial-band-subtle booth-section"
       aria-labelledby="speaker-booth-heading"
     >
       <div className="section-header">
         <div>
-          <span className="eyebrow">
-            LIVE 30S AI SPEAKER BOOTH &bull; FASTAPI SSE + WEB AUDIO API
-          </span>
+          <span className="section-kicker">Practice Studio</span>
           <h2 id="speaker-booth-heading" className="section-title">
-            30-Second Impromptu Speaker Booth
+            30-Second Speaking Studio
           </h2>
           <p className="section-subtitle">
-            Generate a spontaneous Gen-Z or startup pitch topic, stream live WPM &amp; filler-word
-            diagnostics in &lt;250ms over Server-Sent Events, and mint your verified badge into your
-            SD-JWT Growth Passport.
+            Choose a speaking scenario, record with your microphone or run a guided practice
+            rehearsal, and save your verified speaking badge straight to your Growth Passport.
           </p>
         </div>
 
@@ -396,8 +411,34 @@ export function SpeakerBooth({
           data-testid="shuffle-topic-button"
           onClick={handleShuffleTopic}
         >
-          Shuffle Topic
+          Next Scenario
         </button>
+      </div>
+
+      {/* Multi-Scenario Selector (3 Realistic Speaking Scenarios) */}
+      <div
+        className="booth-scenario-bar"
+        role="group"
+        aria-label="Choose a speaking practice scenario"
+        data-testid="booth-scenario-selector"
+      >
+        {SPEAKER_BOOTH_TOPICS.map((scenario, idx) => {
+          const isSelected = idx === topicIndex;
+          return (
+            <button
+              key={scenario.id}
+              type="button"
+              className={`scenario-pill${isSelected ? ' scenario-pill-active' : ''}`}
+              aria-pressed={isSelected}
+              data-testid={`scenario-btn-${scenario.id}`}
+              onClick={() => {
+                handleSelectScenario(idx);
+              }}
+            >
+              {scenario.label}
+            </button>
+          );
+        })}
       </div>
 
       {currentTopic !== undefined && (
@@ -405,7 +446,7 @@ export function SpeakerBooth({
           <span className="badge badge-cyan">{currentTopic.category}</span>
           <p className="booth-topic-text">{currentTopic.prompt}</p>
           <span className="booth-timer" aria-live="off">
-            {remainingSeconds.toFixed(1)}s LEFT
+            {remainingSeconds.toFixed(1)}s left
           </span>
         </div>
       )}
@@ -417,11 +458,11 @@ export function SpeakerBooth({
               ref={canvasRef}
               className="booth-waveform-canvas"
               role="img"
-              aria-label="Live Web Audio frequency spectrum visualizer"
+              aria-label="Live voice waveform visualizer"
             />
             <div className="booth-waveform-meta">
-              <span>AUDIO: WEB AUDIO ANALYSERNODE</span>
-              <span>STATE: {status.toUpperCase()}</span>
+              <span>Live Microphone &amp; Studio Preview</span>
+              <span>{STATUS_LABELS[status]}</span>
             </div>
           </div>
 
@@ -436,8 +477,8 @@ export function SpeakerBooth({
               }}
             >
               {status === 'streaming'
-                ? 'Streaming SSE Diagnostics...'
-                : 'Run Simulated Pitch Demo'}
+                ? 'Analyzing Delivery...'
+                : 'Run Guided Practice Demo'}
             </button>
 
             <button
@@ -465,14 +506,14 @@ export function SpeakerBooth({
 
           <div className="booth-transcript-field">
             <label htmlFor="booth-transcript-input" className="metric-label">
-              LIVE / EDITABLE PITCH TRANSCRIPT
+              Your Spoken or Editable Transcript
             </label>
             <textarea
               id="booth-transcript-input"
               className="booth-textarea"
               rows={4}
               value={transcript}
-              placeholder="Click 'Run Simulated Pitch Demo' for an instant 30s test, or speak / type your pitch here..."
+              placeholder="Choose a scenario and click 'Run Guided Practice Demo', or speak / type your pitch here..."
               onChange={(event) => {
                 setTranscript(event.target.value);
               }}
@@ -484,36 +525,36 @@ export function SpeakerBooth({
           </p>
         </div>
 
-        {/* Live FastAPI SSE Diagnostic HUD */}
-        <aside className="booth-hud-col" aria-label="Live SSE speech diagnostic HUD">
+        {/* Live Coaching Feedback Panel */}
+        <aside className="booth-hud-col" aria-label="Live speaking coaching feedback">
           <div className="booth-hud-header">
-            <h3 className="claim-card-title">Live FastAPI SSE Diagnostic HUD</h3>
+            <h3 className="claim-card-title">Live Coaching Feedback</h3>
             <span className="badge badge-verified" data-testid="booth-tier-badge">
-              {latestMetrics !== null ? latestMetrics.confidence_tier.toUpperCase() : 'STANDBY'}
+              {latestMetrics !== null ? latestMetrics.confidence_tier : 'Standby'}
             </span>
           </div>
 
           <div className="booth-kpi-grid">
-            <div className="metric-card">
-              <span className="metric-label">WPM Pace</span>
+            <div className="booth-kpi-cell">
+              <span className="metric-label">Speaking Pace</span>
               <span className="metric-value" data-testid="booth-wpm-value">
                 {latestMetrics !== null ? `${String(latestMetrics.wpm)} WPM` : '—'}
               </span>
             </div>
-            <div className="metric-card">
+            <div className="booth-kpi-cell">
               <span className="metric-label">Clarity Score</span>
               <span className="metric-value" data-testid="booth-clarity-value">
                 {latestMetrics !== null ? `${String(latestMetrics.clarity_score)}%` : '—'}
               </span>
             </div>
-            <div className="metric-card">
+            <div className="booth-kpi-cell">
               <span className="metric-label">Confidence</span>
               <span className="metric-value" data-testid="booth-confidence-value">
                 {latestMetrics !== null ? `${String(latestMetrics.confidence_score)}/100` : '—'}
               </span>
             </div>
-            <div className="metric-card">
-              <span className="metric-label">SSE Latency</span>
+            <div className="booth-kpi-cell">
+              <span className="metric-label">Response Time</span>
               <span className="metric-value" data-testid="booth-latency-value">
                 {latestMetrics !== null ? `${String(latestMetrics.latency_ms)} ms` : '—'}
               </span>
@@ -525,11 +566,11 @@ export function SpeakerBooth({
             reducedMotion={motionBudget.reducedMotion}
           />
 
-          <div className="booth-fillers-box">
-            <span className="metric-label">DETECTED FILLER WORDS</span>
+          <div className="booth-detail-row">
+            <span className="metric-label">Filler Words Caught</span>
             <div className="booth-filler-chips" data-testid="booth-fillers-list">
               {latestMetrics === null ? (
-                <span className="story-diagnostic-tag">Run a pitch to detect fillers</span>
+                <span className="booth-muted-hint">Run a scenario to detect filler words</span>
               ) : latestMetrics.filler_words.length === 0 ? (
                 <span className="badge badge-verified">0 Fillers Detected</span>
               ) : (
@@ -542,27 +583,35 @@ export function SpeakerBooth({
             </div>
           </div>
 
-          <div className="booth-coach-box">
-            <span className="metric-label">ACTIONABLE COACH TIP</span>
+          <div className="booth-detail-row">
+            <span className="metric-label">Actionable Coach Tip</span>
             <p className="booth-coach-tip" data-testid="booth-coach-tip">
               {latestMetrics !== null
                 ? latestMetrics.actionable_coach_tip
-                : 'Awaiting SSE stream analysis to surface pacing and clarity guidance.'}
+                : 'Complete a speaking run to receive tailored pacing and clarity feedback.'}
             </p>
           </div>
 
           {streamEvents.length > 0 && (
-            <div className="booth-sse-log" data-testid="booth-sse-log">
+            <div className="booth-detail-row" data-testid="booth-sse-log">
               <span className="metric-label">
-                SSE FRAMES RECEIVED ({String(streamEvents.length)})
+                Live Checkpoints ({String(streamEvents.length)})
               </span>
               <ul className="booth-sse-list">
-                {streamEvents.map((ev) => (
-                  <li key={`${ev.event_type}-${String(ev.chunk_index)}`}>
-                    <code>{ev.event_type}</code> · chunk {String(ev.chunk_index)}/
-                    {String(ev.total_chunks)} · {String(ev.wpm)} WPM · {String(ev.latency_ms)}ms
-                  </li>
-                ))}
+                {streamEvents.map((ev) => {
+                  const stageName =
+                    ev.event_type === 'final_summary'
+                      ? 'Final summary'
+                      : ev.chunk_index === 1
+                        ? 'Opening'
+                        : 'Midpoint';
+                  return (
+                    <li key={`${ev.event_type}-${String(ev.chunk_index)}`}>
+                      <strong>{stageName}</strong> &middot; {String(ev.wpm)} WPM &middot;{' '}
+                      {String(ev.clarity_score)}% clarity
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -578,8 +627,8 @@ export function SpeakerBooth({
               }}
             >
               {mintingBadge
-                ? 'Minting ES256 SD-JWT Badge...'
-                : 'Mint Badge to Growth Passport'}
+                ? 'Saving Verified Badge...'
+                : 'Save Badge to Growth Passport'}
             </button>
           </div>
 

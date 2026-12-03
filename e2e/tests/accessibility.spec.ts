@@ -17,6 +17,19 @@ test.describe('InteractUp Nexus 3D — Day 2 Storytelling, Accessibility & Reduc
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByTestId('blackbox-stage-frame')).toBeVisible();
 
+    // Verify developer/debug jargon is completely purged from the visible main page
+    const mainBodyText = await page.locator('body').innerText();
+    for (const bannedDevJargon of [
+      'POST /api/v1/passport/verify',
+      'GPU PARALLAX',
+      'ECDSA P-256',
+      'OBSIDIAN GPU-COMPOSITED',
+      'TYPOGRAPHY: SYNE',
+      'ANTI-SLOP MONOREPO',
+    ]) {
+      expect(mainBodyText).not.toContain(bannedDevJargon);
+    }
+
     const axeResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
@@ -104,8 +117,12 @@ test.describe('InteractUp Nexus 3D — Day 2 Storytelling, Accessibility & Reduc
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
 
-    await expect(page.getByTestId('motion-budget-badge')).toContainText('REDUCED');
-    await expect(page.getByTestId('stage-motion-hud')).toContainText('PREFERS-REDUCED-MOTION');
+    await expect(page.getByTestId('motion-budget-badge')).toContainText(/reduced/i);
+    await expect(page.getByTestId('stage-motion-hud')).toHaveAttribute(
+      'data-motion-mode',
+      'prefers-reduced-motion',
+    );
+    await expect(page.getByTestId('stage-motion-hud')).toContainText(/reduced motion/i);
 
     // Every split-scroll kinetic paragraph falls back to static readable text
     const staticParagraphs = page.locator('[data-kinetic-mode="static"]');

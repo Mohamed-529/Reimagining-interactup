@@ -17,30 +17,36 @@ test.describe('InteractUp Nexus 3D — Day 5–7 Recruiter Verifier & Judge Insp
 
     await page.goto('/?student=stu_pw_recruiter');
 
+    // 0. Real Student Identity Input updates Growth Passport live
+    await page.getByTestId('student-name-input').fill('Rohan Verma');
+    await page.getByTestId('student-role-input').fill('BITS Pilani · Product Engineering');
+    await expect(page.getByTestId('passport-holder-name')).toContainText('Rohan Verma');
+    await expect(page.getByTestId('passport-holder-role')).toContainText(
+      'BITS Pilani · Product Engineering',
+    );
+
     // 1. Pause-on-Loss Streak Simulator
     await expect(page.getByTestId('streak-count-value')).toContainText('42 days');
     await page.getByTestId('win-match-button').click();
     await expect(page.getByTestId('streak-count-value')).toContainText('43 days');
 
     await page.getByTestId('pause-on-loss-button').click();
-    await expect(page.getByTestId('streak-status-badge')).toContainText('PAUSED · RUNG PROTECTED');
+    await expect(page.getByTestId('streak-status-badge')).toContainText(/paused · rung protected/i);
     await expect(page.getByTestId('streak-count-value')).toContainText('43 days');
 
-    // 2. 1-Click Recruiter SD-JWT Token Load & Cryptographic Verification
+    // 2. 1-Click Recruiter Credential Load & Cryptographic Verification
     await page.getByTestId('load-minted-token-button').click();
-    await expect(page.getByTestId('recruiter-status-pill')).toContainText('ES256 VERIFIED', {
+    await expect(page.getByTestId('recruiter-status-pill')).toContainText('Verified Authentic', {
       timeout: 10_000,
     });
     await expect(page.getByTestId('passport-streak-claim')).toContainText('43 days');
     await expect(page.getByTestId('passport-fluency-claim')).toContainText('Keynote');
 
-    // Explicit cryptographic redaction shields for private demerits and PII
+    // Explicit privacy shields for private demerits and PII
     await expect(page.getByTestId('redacted-demerits-shield')).toContainText(
-      '[REDACTED BY SD-JWT SELECTIVE DISCLOSURE]',
+      'Hidden · Never Shared',
     );
-    await expect(page.getByTestId('redacted-email-shield')).toContainText(
-      '[REDACTED BY SD-JWT SELECTIVE DISCLOSURE]',
-    );
+    await expect(page.getByTestId('redacted-email-shield')).toContainText('Hidden · Never Shared');
 
     const wireOutput = await page.getByTestId('verified-sd-jwt-output').innerText();
     expect(wireOutput.toLowerCase()).not.toContain('private_demerit');

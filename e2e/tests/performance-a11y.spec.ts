@@ -155,7 +155,7 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Persistence & Full
 
     // 2. Complete 30s Speaker Booth SSE stream
     await page.getByTestId('simulated-pitch-button').click();
-    await expect(page.getByTestId('booth-sse-log')).toContainText('final_summary', {
+    await expect(page.getByTestId('booth-sse-log')).toContainText(/final summary/i, {
       timeout: 10_000,
     });
 
@@ -163,7 +163,7 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Persistence & Full
     await page.getByTestId('win-match-button').click();
     await expect(page.getByTestId('streak-count-value')).toContainText('43 days');
     await page.getByTestId('pause-on-loss-button').click();
-    await expect(page.getByTestId('streak-status-badge')).toContainText('PAUSED · RUNG PROTECTED');
+    await expect(page.getByTestId('streak-status-badge')).toContainText(/paused · rung protected/i);
     await expect(page.getByTestId('streak-count-value')).toContainText('43 days');
     await page.getByTestId('win-match-button').click();
     await expect(page.getByTestId('streak-count-value')).toContainText('44 days');
@@ -179,7 +179,7 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Persistence & Full
 
     // 4. Mint ES256 SD-JWT Passport from persisted backend vault & verify as Company
     await page.getByTestId('load-minted-token-button').click();
-    await expect(page.getByTestId('recruiter-status-pill')).toContainText('ES256 VERIFIED', {
+    await expect(page.getByTestId('recruiter-status-pill')).toContainText('Verified Authentic', {
       timeout: 10_000,
     });
     await expect(page.getByTestId('passport-streak-claim')).toContainText('44 days');

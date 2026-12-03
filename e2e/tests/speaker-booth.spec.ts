@@ -69,31 +69,37 @@ test.describe('InteractUp Nexus 3D — Day 3 Orbital Circles & Day 4 Live SSE Sp
 
     await page.goto('/?student=stu_pw_booth');
 
-    // Shuffle topic to the Gen-Z debate prompt (which contains intentional fillers to verify detection)
-    await page.getByTestId('shuffle-topic-button').click();
-    await page.getByTestId('shuffle-topic-button').click();
+    // Verify 3 realistic speaking scenarios and select Impromptu Debate Rebuttal (contains fillers)
+    await expect(page.getByTestId('scenario-btn-startup-pitch')).toContainText('60s Startup Pitch');
+    await expect(page.getByTestId('scenario-btn-debate-rebuttal')).toContainText(
+      'Impromptu Debate Rebuttal',
+    );
+    await expect(page.getByTestId('scenario-btn-campus-leadership')).toContainText(
+      'Campus Leadership Intro',
+    );
+    await page.getByTestId('scenario-btn-debate-rebuttal').click();
     await expect(page.getByTestId('booth-topic-banner')).toContainText('5-minute live defense');
 
-    // Run 1-click Simulated Pitch Demo wired to real FastAPI SSE endpoint
+    // Run 1-click Guided Practice Demo wired to live FastAPI SSE endpoint
     await page.getByTestId('simulated-pitch-button').click();
 
-    await expect(page.getByTestId('booth-sse-log')).toContainText('final_summary', {
+    await expect(page.getByTestId('booth-sse-log')).toContainText(/final summary/i, {
       timeout: 10_000,
     });
     await expect(page.getByTestId('booth-wpm-value')).toContainText('WPM');
     await expect(page.getByTestId('booth-clarity-value')).toContainText('%');
     await expect(page.getByTestId('booth-fillers-list')).toContainText('um');
-    await expect(page.getByTestId('booth-coach-tip')).not.toContainText('Awaiting SSE');
+    await expect(page.getByTestId('booth-coach-tip')).not.toContainText('Complete a speaking run');
 
-    // Mint Speaker Booth badge directly into ES256 SD-JWT Growth Passport
+    // Save Speaker Booth badge directly into ES256 SD-JWT Growth Passport
     await page.getByTestId('mint-badge-button').click();
-    await expect(page.getByTestId('booth-minted-notice')).toContainText('ES256-verified', {
+    await expect(page.getByTestId('booth-minted-notice')).toContainText(/verified .* badge saved/i, {
       timeout: 10_000,
     });
 
-    // Verify PassportInspector displays minted badge while hiding private demerits
+    // Verify Growth Passport displays saved badge while hiding private demerits
     await expect(page.getByTestId('passport-verified-badge')).toContainText(
-      'ES256 · SPEAKER BOOTH MINTED',
+      'Verified · Speaking Badge',
     );
     await expect(page.getByTestId('passport-badges-claim')).toContainText('Speaker Booth');
     const tokenText = await page.getByTestId('verified-sd-jwt-output').innerText();

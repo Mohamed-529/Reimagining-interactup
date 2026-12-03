@@ -23,6 +23,7 @@ export interface CircleNodeSpec {
 
 export interface SpeakerTopicSpec {
   readonly id: string;
+  readonly label: string;
   readonly category: string;
   readonly prompt: string;
   readonly simulatedTranscript: string;
@@ -51,7 +52,7 @@ export const INTERACTUP_CIRCLES: Record<CircleId, CircleNodeSpec> = {
     rituals: [
       '30-second cold-topic opening sprints',
       'Peer appreciation points weighted by clarity',
-      'Direct progression toward Keynote SD-JWT tier',
+      'Direct progression toward Keynote speaking tier',
     ],
     orbitRadius: 2.15,
     orbitAngleRad: 0.15,
@@ -152,35 +153,30 @@ export const INTERACTUP_CIRCLES: Record<CircleId, CircleNodeSpec> = {
 
 export const SPEAKER_BOOTH_TOPICS: readonly SpeakerTopicSpec[] = [
   {
-    id: 'topic-copilot',
-    category: 'STARTUP PITCH',
-    prompt: 'Pitch an AI study copilot that bans passive doomscrolling in 30 seconds.',
+    id: 'startup-pitch',
+    label: '60s Startup Pitch',
+    category: 'Startup Pitch',
+    prompt: 'Pitch an AI study copilot that bans passive doomscrolling to seed investors.',
     simulatedTranscript:
-      'Every night millions of students open study apps and end up scrolling reels for two hours. Our copilot replaces passive feeds with thirty second live verbal recall sprints. You explain one concept aloud, get instant clarity telemetry, and lock in your Pause on Loss streak without judgment. Instead of measuring screen time, we verify real mastery you can prove to recruiters.',
+      'Every night millions of students open study apps and end up scrolling reels for two hours. Our copilot replaces passive feeds with thirty second live verbal recall sprints. You explain one concept aloud, get instant clarity feedback, and lock in your Pause on Loss streak without judgment. Instead of measuring screen time, we verify real mastery you can prove to recruiters.',
     simulatedDurationSeconds: 26.5,
   },
   {
-    id: 'topic-recruiter',
-    category: 'CAREER DEFENSE',
-    prompt: 'Convince a skeptical campus recruiter why verifiable projects beat raw GPA.',
-    simulatedTranscript:
-      'A transcript tells you who memorized last semester, not who can communicate under pressure on Monday morning. When I share my Growth Passport, you immediately see my Keynote fluency tier, forty two day streak, and live startup case results signed with ES256 cryptography. You get real execution signal in ten seconds while my practice mistakes stay private.',
-    simulatedDurationSeconds: 25.0,
-  },
-  {
-    id: 'topic-exams',
-    category: 'GEN-Z DEBATE',
+    id: 'debate-rebuttal',
+    label: 'Impromptu Debate Rebuttal',
+    category: 'Debate Rebuttal',
     prompt: 'Should universities replace 3-hour written exams with 5-minute live defense pitches?',
     simulatedTranscript:
       'Um written exams basically reward cramming, whereas a five minute live defense proves whether you actually understand the trade offs. Like in real engineering and product teams, nobody hands you a quiet exam booklet—you synthesize decisions out loud under tight clocks. Replacing half of rote exams with structured oral cases would cure campus stage fear before graduation.',
     simulatedDurationSeconds: 26.0,
   },
   {
-    id: 'topic-burnout',
-    category: 'WELLNESS & BUILDERS',
-    prompt: 'Design a 10-minute mental-health reset ritual for burned-out final-year builders.',
+    id: 'campus-leadership',
+    label: 'Campus Leadership Intro',
+    category: 'Campus Leadership',
+    prompt: 'Introduce yourself as the new chapter lead welcoming 80 first-year builders.',
     simulatedTranscript:
-      'Final year burnout rarely comes from hard work alone—it comes from isolating behind screens while pretending everything is fine. Our ten minute Mind Nutrients reset gathers five peers to breathe for sixty seconds, name one honest blocker, and celebrate one tiny win aloud. That human signal lowers cortisol faster than any productivity hack.',
-    simulatedDurationSeconds: 24.5,
+      'Welcome everyone to our campus builder chapter. Six months ago I froze during my first club presentation, and today I am hosting eighty of you in this room. This semester our focus is simple: ten minute weekly case drills, honest peer feedback, and zero judgment when someone stumbles. Show up twice a week, protect your streak, and by placement season your confidence will speak for itself.',
+    simulatedDurationSeconds: 27.0,
   },
 ];

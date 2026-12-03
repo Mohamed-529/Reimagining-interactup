@@ -23,9 +23,9 @@ interface TelemetryPoint {
 }
 
 const STANDBY_SERIES: readonly TelemetryPoint[] = [
-  { stage: 'Chunk 1', wpm: 128, clarity: 86, confidence: 84 },
-  { stage: 'Chunk 2', wpm: 138, clarity: 91, confidence: 89 },
-  { stage: 'Final', wpm: 142, clarity: 96, confidence: 94 },
+  { stage: 'Opening', wpm: 128, clarity: 86, confidence: 84 },
+  { stage: 'Midpoint', wpm: 138, clarity: 91, confidence: 89 },
+  { stage: 'Finish', wpm: 142, clarity: 96, confidence: 94 },
 ];
 
 export function SseTelemetryChart({ events, reducedMotion }: SseTelemetryChartProps): ReactNode {
@@ -34,7 +34,12 @@ export function SseTelemetryChart({ events, reducedMotion }: SseTelemetryChartPr
       return STANDBY_SERIES;
     }
     return events.map((ev) => ({
-      stage: ev.event_type === 'final_summary' ? 'Final' : `Chunk ${String(ev.chunk_index)}`,
+      stage:
+        ev.event_type === 'final_summary'
+          ? 'Finish'
+          : ev.chunk_index === 1
+            ? 'Opening'
+            : 'Midpoint',
       wpm: ev.wpm,
       clarity: ev.clarity_score,
       confidence: ev.confidence_score,
@@ -47,12 +52,12 @@ export function SseTelemetryChart({ events, reducedMotion }: SseTelemetryChartPr
     <div
       className="sse-chart-card"
       role="region"
-      aria-label="Recharts live SSE WPM cadence and clarity trajectory chart"
+      aria-label="Speaking pace and clarity progression chart"
       data-testid="sse-recharts-graph"
     >
       <div className="sse-chart-header">
         <span className="metric-label">
-          {isLive ? 'LIVE SSE TRAJECTORY (RECHARTS)' : 'TARGET CADENCE BENCHMARK (RECHARTS)'}
+          {isLive ? 'Pace & Clarity Progression' : 'Target Speaking Cadence'}
         </span>
         <span className="sse-chart-legend" aria-hidden="true">
           <span className="legend-dot legend-wpm" /> WPM
