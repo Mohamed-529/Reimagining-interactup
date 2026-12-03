@@ -120,6 +120,14 @@ async def revoke_growth_passport(
             detail="Growth Passport not found.",
         )
 
+    await mongo_manager.record_student_activity(
+        student_id=str(revoked["student_id"]),
+        college_id=str(revoked.get("college_id") or DEFAULT_INDEPENDENT_COLLEGE_ID),
+        activity_type="passport_revoked",
+        summary=f"Revoked Growth Passport ({revoked['passport_id']})",
+        metadata={"passport_id": str(revoked["passport_id"]), "revoked_by_role": current_user.role},
+    )
+
     return PassportRevokeResponse(
         passport_id=str(revoked["passport_id"]),
         status="revoked",

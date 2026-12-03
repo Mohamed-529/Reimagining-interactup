@@ -54,6 +54,14 @@ async def test_real_mongodb_indexes_atomic_updates_tenancy_and_revocation() -> N
         student_indexes = await manager._db["student_profiles"].index_information()
         assert student_indexes["uq_student_profiles_college_student"].get("unique") is True
 
+        activity_indexes = await manager._db["student_activities"].index_information()
+        assert activity_indexes["uq_student_activities_activity_id"].get("unique") is True
+
+        achievement_indexes = await manager._db["student_achievements"].index_information()
+        assert achievement_indexes["uq_student_achievements_college_student_rule"].get(
+            "unique"
+        ) is (True)
+
         # 2. Verify real MongoDB duplicate key enforcement across colleges, users & students
         col_a = await manager.create_college(
             college_id="col_ci_alpha",

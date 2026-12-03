@@ -102,6 +102,15 @@ class Settings(BaseSettings):
     auth_login_rate_limit: str = "10/minute"
     auth_register_rate_limit: str = "5/minute"
 
+    # Phase 2 Speech-to-Text & audio evidence settings
+    stt_provider: Literal["auto", "openai_whisper", "deepgram", "web_speech_hybrid"] = "auto"
+    openai_api_key: SecretStr = Field(default=SecretStr(""))
+    openai_stt_model: str = "whisper-1"
+    deepgram_api_key: SecretStr = Field(default=SecretStr(""))
+    deepgram_stt_model: str = "nova-2"
+    stt_timeout_seconds: float = Field(default=25.0, ge=3.0, le=60.0)
+    max_audio_upload_bytes: int = Field(default=5_242_880, ge=16_384, le=26_214_400)
+
     @field_validator("allowed_origins")
     @classmethod
     def reject_wildcard_cors(cls, value: str) -> str:

@@ -140,6 +140,8 @@ class MongoManager:
         self._memory_students: dict[str, dict[str, Any]] = {}
         self._memory_passports: dict[str, dict[str, Any]] = {}
         self._memory_sessions: list[dict[str, Any]] = []
+        self._memory_activities: list[dict[str, Any]] = []
+        self._memory_achievements: list[dict[str, Any]] = []
         self._memory_users: dict[str, dict[str, Any]] = {}
         self._memory_auth_sessions: dict[str, dict[str, Any]] = {}
 
@@ -257,6 +259,32 @@ class MongoManager:
         await self._db["sessions"].create_index(
             [("user_id", ASCENDING)],
             name="idx_sessions_user_id",
+        )
+
+        # Phase 2 student activities & evidence-backed achievements indexes
+        await self._db["student_activities"].create_index(
+            [("activity_id", ASCENDING)],
+            unique=True,
+            name="uq_student_activities_activity_id",
+        )
+        await self._db["student_activities"].create_index(
+            [("college_id", ASCENDING), ("student_id", ASCENDING), ("created_at", DESCENDING)],
+            name="idx_student_activities_college_student_created",
+        )
+
+        await self._db["student_achievements"].create_index(
+            [("achievement_id", ASCENDING)],
+            unique=True,
+            name="uq_student_achievements_achievement_id",
+        )
+        await self._db["student_achievements"].create_index(
+            [("college_id", ASCENDING), ("student_id", ASCENDING), ("rule_code", ASCENDING)],
+            unique=True,
+            name="uq_student_achievements_college_student_rule",
+        )
+        await self._db["student_achievements"].create_index(
+            [("college_id", ASCENDING), ("student_id", ASCENDING), ("earned_at", DESCENDING)],
+            name="idx_student_achievements_college_student_earned",
         )
 
     async def connect(
@@ -716,10 +744,61 @@ class MongoManager:
         *,
         college_id: str | None = None,
         advance_streak: bool = False,
+        input_mode: str = "transcript_practice",
+        transcript: str = "",
+        duration_seconds: float = 0.0,
+        word_count: int = 0,
+        filler_words: list[str] | None = None,
+        pacing_score: int = 0,
+        structure_score: int = 0,
+        vocabulary_diversity: float = 0.0,
+        actionable_coach_tip: str = "",
+        feedback_strengths: list[str] | None = None,
+        feedback_improvements: list[str] | None = None,
+        evidence_status: str = "verified",
+        evidence_checks: list[dict[str, Any]] | None = None,
+        qualifies_for_passport: bool = True,
+        stt_provider: str = "guided_transcript",
+        audio_sha256: str | None = None,
+        audio_mime_type: str | None = None,
+        audio_bytes: int | None = None,
     ) -> dict[str, Any]:
-        """Persist a completed 30s Speaker Booth session and atomically update student profile."""
+        """Persist a completed speaking session with evidence & atomically update student state."""
         now = datetime.now(UTC).isoformat()
         resolved_college_id = college_id or DEFAULT_INDEPENDENT_COLLEGE_ID
+
+        def _build_session_doc(session_college_id: str) -> dict[str, Any]:
+            return {
+                "session_id": f"ses_{secrets.token_urlsafe(12)}",
+                "student_id": student_id,
+                "college_id": session_college_id,
+                "topic": topic,
+                "input_mode": input_mode,
+                "transcript": transcript,
+                "duration_seconds": duration_seconds,
+                "word_count": word_count,
+                "wpm": wpm,
+                "filler_words": list(filler_words or []),
+                "filler_count": filler_count,
+                "clarity_score": clarity_score,
+                "pacing_score": pacing_score,
+                "structure_score": structure_score,
+                "vocabulary_diversity": vocabulary_diversity,
+                "confidence_score": confidence_score,
+                "confidence_tier": confidence_tier,
+                "actionable_coach_tip": actionable_coach_tip,
+                "feedback_strengths": list(feedback_strengths or []),
+                "feedback_improvements": list(feedback_improvements or []),
+                "evidence_status": evidence_status,
+                "evidence_checks": deepcopy(evidence_checks or []),
+                "qualifies_for_passport": qualifies_for_passport,
+                "stt_provider": stt_provider,
+                "audio_sha256": audio_sha256,
+                "audio_mime_type": audio_mime_type,
+                "audio_bytes": audio_bytes,
+                "latency_ms": latency_ms,
+                "created_at": now,
+            }
 
         if self._db is not None:
             if advance_streak:
@@ -781,19 +860,7 @@ class MongoManager:
             if updated_profile is None:
                 raise StudentNotFoundError(student_id)
             session_college_id = str(updated_profile.get("college_id") or resolved_college_id)
-            session_doc: dict[str, Any] = {
-                "session_id": f"ses_{secrets.token_urlsafe(12)}",
-                "student_id": student_id,
-                "college_id": session_college_id,
-                "topic": topic,
-                "wpm": wpm,
-                "filler_count": filler_count,
-                "clarity_score": clarity_score,
-                "confidence_score": confidence_score,
-                "confidence_tier": confidence_tier,
-                "latency_ms": latency_ms,
-                "created_at": now,
-            }
+            session_doc = _build_session_doc(session_college_id)
             await self._db["speaker_sessions"].insert_one(dict(session_doc))
             return session_doc
 
@@ -802,19 +869,7 @@ class MongoManager:
         if vault is None:
             raise StudentNotFoundError(student_id)
         session_college_id = str(vault.get("college_id") or resolved_college_id)
-        session_doc = {
-            "session_id": f"ses_{secrets.token_urlsafe(12)}",
-            "student_id": student_id,
-            "college_id": session_college_id,
-            "topic": topic,
-            "wpm": wpm,
-            "filler_count": filler_count,
-            "clarity_score": clarity_score,
-            "confidence_score": confidence_score,
-            "confidence_tier": confidence_tier,
-            "latency_ms": latency_ms,
-            "created_at": now,
-        }
+        session_doc = _build_session_doc(session_college_id)
         vault["fluency_tier"] = confidence_tier
         vault["completed_sessions"] = int(vault.get("completed_sessions", 0)) + 1
         vault["appreciation_points"] = int(vault["appreciation_points"]) + confidence_score
@@ -826,6 +881,140 @@ class MongoManager:
         vault["updated_at"] = now
         self._memory_sessions.append(deepcopy(session_doc))
         return session_doc
+
+    async def record_student_activity(
+        self,
+        *,
+        student_id: str,
+        college_id: str,
+        activity_type: str,
+        summary: str,
+        metadata: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Append an immutable, privacy-safe student activity record."""
+        now = datetime.now(UTC).isoformat()
+        document: dict[str, Any] = {
+            "activity_id": f"act_{secrets.token_urlsafe(12)}",
+            "student_id": student_id,
+            "college_id": college_id,
+            "activity_type": activity_type,
+            "summary": summary,
+            "metadata": deepcopy(metadata or {}),
+            "created_at": now,
+        }
+        if self._db is not None:
+            await self._db["student_activities"].insert_one(dict(document))
+            return deepcopy(document)
+
+        self._require_in_memory_allowed()
+        self._memory_activities.append(deepcopy(document))
+        return deepcopy(document)
+
+    async def list_student_activities(
+        self,
+        student_id: str,
+        limit: int = 50,
+        *,
+        college_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return newest-first persisted student activity log scoped by optional college_id."""
+        safe_limit = max(1, min(100, limit))
+        query = self._student_filter(student_id, college_id)
+        if self._db is not None:
+            cursor = (
+                self._db["student_activities"]
+                .find(query, {"_id": 0})
+                .sort("created_at", DESCENDING)
+            )
+            return await cursor.to_list(length=safe_limit)
+
+        self._require_in_memory_allowed()
+        matching = [
+            deepcopy(item)
+            for item in self._memory_activities
+            if all(item.get(key) == val for key, val in query.items())
+        ]
+        matching.sort(key=lambda item: str(item.get("created_at", "")), reverse=True)
+        return matching[:safe_limit]
+
+    async def grant_student_achievement(
+        self,
+        *,
+        student_id: str,
+        college_id: str,
+        rule_code: str,
+        title: str,
+        badge_label: str,
+        evidence_session_ids: list[str],
+        criteria_snapshot: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        """Persist a verified achievement idempotently and sync its badge onto student_profiles."""
+        now = datetime.now(UTC).isoformat()
+        document: dict[str, Any] = {
+            "achievement_id": f"ach_{secrets.token_urlsafe(10)}",
+            "student_id": student_id,
+            "college_id": college_id,
+            "rule_code": rule_code,
+            "title": title,
+            "badge_label": badge_label,
+            "status": "verified",
+            "evidence_session_ids": list(evidence_session_ids),
+            "criteria_snapshot": deepcopy(criteria_snapshot),
+            "earned_at": now,
+        }
+        if self._db is not None:
+            try:
+                await self._db["student_achievements"].insert_one(dict(document))
+            except DuplicateKeyError:
+                return None
+            await self.record_earned_badge(
+                student_id=student_id,
+                badge_label=badge_label,
+                college_id=college_id,
+            )
+            return deepcopy(document)
+
+        self._require_in_memory_allowed()
+        already_earned = any(
+            item.get("student_id") == student_id
+            and item.get("college_id") == college_id
+            and item.get("rule_code") == rule_code
+            for item in self._memory_achievements
+        )
+        if already_earned:
+            return None
+        self._memory_achievements.append(deepcopy(document))
+        await self.record_earned_badge(
+            student_id=student_id,
+            badge_label=badge_label,
+            college_id=college_id,
+        )
+        return deepcopy(document)
+
+    async def list_student_achievements(
+        self,
+        student_id: str,
+        *,
+        college_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return newest-first verified achievements earned by a student."""
+        query = self._student_filter(student_id, college_id)
+        if self._db is not None:
+            cursor = (
+                self._db["student_achievements"]
+                .find(query, {"_id": 0})
+                .sort("earned_at", DESCENDING)
+            )
+            return await cursor.to_list(length=50)
+
+        self._require_in_memory_allowed()
+        matching = [
+            deepcopy(item)
+            for item in self._memory_achievements
+            if all(item.get(key) == val for key, val in query.items())
+        ]
+        matching.sort(key=lambda item: str(item.get("earned_at", "")), reverse=True)
+        return matching[:50]
 
     async def get_speaker_session_by_id(
         self,
@@ -1194,6 +1383,8 @@ class MongoManager:
         self._memory_students.clear()
         self._memory_passports.clear()
         self._memory_sessions.clear()
+        self._memory_activities.clear()
+        self._memory_achievements.clear()
         self._memory_users.clear()
         self._memory_auth_sessions.clear()
 
