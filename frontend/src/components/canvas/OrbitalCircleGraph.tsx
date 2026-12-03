@@ -18,6 +18,7 @@ import {
   type NodeGeometryKind,
 } from '../../data/circles';
 import type { MotionBudgetState } from '../../hooks/useBatteryAdaptiveMotion';
+import { isHardwareWebGLAvailable, isWebGLAvailable } from '../../lib/webgl';
 import type { AudienceId, CircleId } from '../../types/passport';
 import { SpotlightCard } from '../ui/SpotlightCard';
 
@@ -34,28 +35,6 @@ const AUDIENCE_CORE_HEX: Record<AudienceId, string> = {
   companies: '#34d399',
   communities: '#fb7185',
 };
-
-function detectHardwareWebGL(): boolean {
-  if (typeof document === 'undefined') {
-    return false;
-  }
-  try {
-    const canvas = document.createElement('canvas');
-    const context =
-      canvas.getContext('webgl2') ??
-      canvas.getContext('webgl') ??
-      canvas.getContext('experimental-webgl');
-    if (context === null) {
-      return false;
-    }
-    const gl = context as WebGLRenderingContext;
-    const renderer = String(gl.getParameter(gl.RENDERER) ?? '');
-    // Keep 60fps smooth: avoid software-rasterized SwiftShader CPU loops in headless/no-GPU browsers
-    return !/swiftshader|llvmpipe|software/i.test(renderer);
-  } catch {
-    return false;
-  }
-}
 
 function ProceduralGeometry({ kind }: { readonly kind: NodeGeometryKind }): ReactNode {
   if (kind === 'octahedron') {
@@ -315,18 +294,8 @@ export function OrbitalCircleGraph({
   const stageContainerRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Partial<Record<CircleId, HTMLButtonElement | null>>>({});
 
-  const hasWebGL = useMemo(() => {
-    if (typeof document === 'undefined') {
-      return false;
-    }
-    try {
-      const c = document.createElement('canvas');
-      return (c.getContext('webgl2') ?? c.getContext('webgl')) !== null;
-    } catch {
-      return false;
-    }
-  }, []);
-  const hardwareAcceleratedWebGL = useMemo(() => detectHardwareWebGL(), []);
+  const hasWebGL = useMemo(() => isWebGLAvailable(), []);
+  const hardwareAcceleratedWebGL = useMemo(() => isHardwareWebGLAvailable(), []);
   const selectedCircle = INTERACTUP_CIRCLES[selectedCircleId];
   const isJoined = joinedCircles.includes(selectedCircleId);
   const coreColor = AUDIENCE_CORE_HEX[activeAudience];

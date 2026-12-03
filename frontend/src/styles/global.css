@@ -2306,8 +2306,593 @@ h2[id] {
   color: var(--text-secondary);
 }
 
+/* ============================================================================
+   Seasats Atmospheric Full-Bleed 3D Showcase, PiP Windows, Daylight Band & Dock
+   ============================================================================ */
+
+.main-fullbleed {
+  width: 100%;
+  overflow-x: clip;
+}
+
+.seasats-header {
+  background: rgba(6, 9, 15, 0.94);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.workspace-flow {
+  padding-top: var(--space-6);
+}
+
+.seasats-footer {
+  padding-bottom: 5.5rem;
+}
+
+/* Full-Bleed Sticky Atmospheric 3D Stage */
+.seasats-stage {
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+  background: #06090f;
+}
+
+.seasats-sticky-viewport {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.seasats-atmosphere-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.seasats-atmosphere-obsidian {
+  background:
+    radial-gradient(62% 54% at 68% 36%, rgba(56, 189, 248, 0.16) 0%, rgba(15, 23, 42, 0.08) 52%, rgba(6, 9, 15, 0) 100%),
+    linear-gradient(180deg, #06090f 0%, #0a101d 55%, #070a10 100%);
+}
+
+.seasats-atmosphere-mist {
+  background: rgba(24, 52, 78, 0.72);
+  will-change: opacity;
+}
+
+.seasats-atmosphere-amber {
+  background: rgba(46, 28, 10, 0.72);
+  will-change: opacity;
+}
+
+.totem-webgl-layer,
+.totem-fallback-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.totem-fallback-mover {
+  width: min(68vh, 540px);
+  height: min(68vh, 540px);
+  transform: translate3d(22%, 0, 0);
+  will-change: transform;
+}
+
+.totem-fallback-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@media (max-width: 960px) {
+  .totem-fallback-mover {
+    transform: translate3d(0, -6%, 0) scale(0.86);
+    opacity: 0.48;
+  }
+}
+
+/* Foreground Chapters Overlaid on Sticky 3D Stage */
+.seasats-chapters-flow {
+  position: relative;
+  z-index: 2;
+  margin-top: -100vh;
+  padding-bottom: var(--space-8);
+}
+
+.seasats-chapter-hero {
+  min-height: calc(100vh - var(--nav-height));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-7);
+  padding-top: var(--space-7);
+  padding-bottom: var(--space-6);
+}
+
+.seasats-hero-copy {
+  max-width: 720px;
+}
+
+.seasats-chapter-tag {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.04em;
+}
+
+.seasats-hero-heading {
+  font-family: var(--font-display);
+  font-size: clamp(2.55rem, 5.4vw, 4.35rem);
+  font-weight: 700;
+  line-height: 1.03;
+  letter-spacing: -0.04em;
+  color: #f8fafc;
+  margin: 0 0 var(--space-4);
+}
+
+.seasats-hero-lead {
+  font-size: clamp(1.02rem, 1.45vw, 1.2rem);
+  line-height: 1.62;
+  color: #cbd5e1;
+  max-width: 58ch;
+  margin: 0 0 var(--space-5);
+}
+
+.seasats-auth-ribbon {
+  display: grid;
+  gap: var(--space-3);
+  padding: 1rem 1.15rem;
+  margin-bottom: var(--space-5);
+  background: rgba(10, 14, 22, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+}
+
+.seasats-proof-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+@media (max-width: 820px) {
+  .seasats-proof-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.seasats-proof-metric {
+  display: grid;
+  gap: 0.2rem;
+}
+
+/* Floating Picture-in-Picture (PiP) Showcase Windows */
+.seasats-pip-showcase {
+  display: grid;
+  gap: var(--space-8);
+  padding-top: var(--space-6);
+  padding-bottom: var(--space-6);
+}
+
+.seasats-pip-row {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.seasats-pip-row-right {
+  grid-template-columns: repeat(2, minmax(0, 380px));
+  justify-content: end;
+}
+
+.seasats-pip-row-left {
+  grid-template-columns: minmax(0, 440px);
+  justify-content: start;
+}
+
+@media (max-width: 960px) {
+  .seasats-pip-row-right,
+  .seasats-pip-row-left {
+    grid-template-columns: 1fr;
+    justify-content: stretch;
+  }
+}
+
+.seasats-pip-window {
+  background: rgba(9, 13, 21, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: var(--radius-lg);
+  padding: 1.35rem 1.45rem;
+  display: grid;
+  gap: var(--space-3);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+}
+
+.pip-window-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pip-index {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #cbd5e1;
+}
+
+.pip-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #f8fafc;
+}
+
+.pip-copy {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.58;
+  color: #cbd5e1;
+}
+
+.pip-wave-preview {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.35rem;
+  height: 52px;
+  padding: 0.55rem 0.75rem;
+  background: rgba(15, 23, 42, 0.65);
+  border-radius: var(--radius-sm);
+}
+
+.pip-wave-bar {
+  flex: 1;
+  border-radius: 3px;
+  background: rgba(56, 189, 248, 0.78);
+}
+
+.pip-wave-bar-accent {
+  background: #f59e0b;
+}
+
+.pip-streak-strip,
+.pip-privacy-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: 0.65rem 0.8rem;
+  background: rgba(15, 23, 42, 0.65);
+  border-radius: var(--radius-sm);
+}
+
+.pip-privacy-col {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.pip-mini-label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.pip-mini-value {
+  font-size: var(--text-sm);
+  color: #f8fafc;
+}
+
+.pip-public-item {
+  font-size: var(--text-xs);
+  color: #34d399;
+}
+
+.pip-private-item {
+  font-size: var(--text-xs);
+  color: #fda4af;
+}
+
+.pip-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.pip-stat {
+  font-size: var(--text-xs);
+  color: #cbd5e1;
+}
+
+.pip-link {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: #fbbf24;
+  text-decoration: none;
+}
+
+.pip-link:hover,
+.pip-link:focus-visible {
+  text-decoration: underline;
+}
+
+/* 4. High-Contrast Daylight Editorial Section ("Engineered for every ambition") */
+.daylight-editorial-band {
+  width: 100%;
+  background: linear-gradient(180deg, #f3f6fa 0%, #eaf0f7 100%);
+  color: #0b1120;
+  padding: clamp(4rem, 7vw, 6.5rem) 0;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.daylight-inner {
+  display: grid;
+  gap: var(--space-7);
+}
+
+.daylight-header {
+  max-width: 720px;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.daylight-eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #9a3412;
+}
+
+.daylight-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 4.4vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  color: #0b1120;
+}
+
+.daylight-lead {
+  margin: 0;
+  font-size: clamp(1rem, 1.3vw, 1.15rem);
+  line-height: 1.65;
+  color: #334155;
+  max-width: 60ch;
+}
+
+.daylight-pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1.75rem, 3vw, 3rem);
+}
+
+@media (max-width: 920px) {
+  .daylight-pillars-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.daylight-pillar {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding-top: var(--space-5);
+  border-top: 2px solid rgba(15, 23, 42, 0.16);
+  transition: border-color 220ms var(--motion-ease-snappy);
+}
+
+.daylight-pillar-active {
+  border-top-color: #9a3412;
+}
+
+.daylight-pillar-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.daylight-pillar-num {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: #9a3412;
+}
+
+.daylight-pillar-live {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.daylight-pillar-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.38rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0b1120;
+}
+
+.daylight-pillar-headline {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.45;
+  color: #1e293b;
+}
+
+.daylight-pillar-summary {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.65;
+  color: #334155;
+}
+
+.daylight-expand-btn {
+  justify-self: start;
+  padding: 0.42rem 0.85rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid #0f172a;
+  background: transparent;
+  color: #0b1120;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.daylight-expand-btn[aria-expanded='true'] {
+  background: #0b1120;
+  color: #f8fafc;
+}
+
+.daylight-pillar-detail {
+  padding-top: var(--space-3);
+  border-top: 1px solid rgba(15, 23, 42, 0.14);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.daylight-detail-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: var(--text-xs);
+  line-height: 1.55;
+  color: #1e293b;
+}
+
+.daylight-cta-link {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: #9a3412;
+  text-decoration: none;
+}
+
+.daylight-cta-link:hover,
+.daylight-cta-link:focus-visible {
+  text-decoration: underline;
+}
+
+/* 3. Signature Seasats Bottom-Center Floating Pill Switcher Dock */
+.seasats-pill-dock {
+  position: fixed;
+  bottom: 1.2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  max-width: calc(100vw - 9rem);
+}
+
+.seasats-pill-dock-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem;
+  border-radius: var(--radius-pill);
+  background: rgba(8, 11, 18, 0.96);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+}
+
+.dock-pill-btn {
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: #e2e8f0;
+  padding: 0.55rem 0.95rem;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dock-pill-btn-active {
+  color: #080a0e;
+}
+
+.dock-pill-indicator {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  background: #f59e0b;
+  z-index: 0;
+}
+
+.dock-pill-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.dock-pill-num {
+  font-family: var(--font-mono);
+  opacity: 0.85;
+}
+
+.dock-pill-dot {
+  opacity: 0.65;
+}
+
+@media (max-width: 780px) {
+  .seasats-pill-dock {
+    bottom: 0.85rem;
+    max-width: calc(100vw - 1.5rem);
+  }
+
+  .dock-pill-role,
+  .dock-pill-dot {
+    display: none;
+  }
+
+  .dock-pill-btn {
+    padding: 0.5rem 0.75rem;
+  }
+}
+
+/* De-boxed breathing room across workspace panels */
+.editorial-section {
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.editorial-band-subtle {
+  background: transparent;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .border-beam-spinner {
     animation: none !important;
+  }
+
+  .seasats-atmosphere-layer,
+  .totem-fallback-svg {
+    transition: none !important;
   }
 }
