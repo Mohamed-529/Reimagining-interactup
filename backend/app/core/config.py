@@ -97,6 +97,8 @@ class Settings(BaseSettings):
     # SlowAPI rate limits
     speaker_booth_rate_limit: str = "10/minute"
     passport_issue_rate_limit: str = "30/minute"
+    passport_verify_rate_limit: str = "60/minute"
+    student_mutation_rate_limit: str = "30/minute"
     auth_login_rate_limit: str = "10/minute"
     auth_register_rate_limit: str = "5/minute"
 

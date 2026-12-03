@@ -254,9 +254,14 @@ async def test_health_endpoint_returns_503_when_production_mongodb_unavailable(
         assert outage_body["status"] == "unavailable"
         assert outage_body["mongodb_connected"] is False
 
-        # Case 4: Storage guard blocks route requests with 503 when disconnected
+        # Case 4: Storage guard blocks DB-backed requests with 503 when disconnected
         await mongo_manager.disconnect()
-        blocked_state = await client.get("/api/v1/students/stu_prod_check/state")
+        blocked_colleges = await client.get("/api/v1/colleges")
+        assert blocked_colleges.status_code == 503
+
+        # Authenticated session lookup against disconnected MongoDB also fails closed with 503
+        client.cookies.set(prod_settings.session_cookie_name, secrets.token_urlsafe(32))
+        blocked_state = await client.get("/api/v1/students/me/state")
         assert blocked_state.status_code == 503
 
 
@@ -264,46 +269,18 @@ async def test_health_endpoint_returns_503_when_production_mongodb_unavailable(
 async def test_no_automatic_fabricated_demo_profiles_on_unknown_students(
     async_client: AsyncClient,
 ) -> None:
-    """Unknown student IDs return 404 across all student & speaker routes (zero demo creation)."""
+    """Unknown student IDs return 404 for platform admin & zero phantom records are created."""
+    from tests.auth_helpers import seed_role_session
+
     unknown = "stu_does_not_exist"
+    await seed_role_session(
+        async_client,
+        role="platform_admin",
+        email="ops.check@interactup.io",
+        display_alias="Ops Check",
+    )
 
     assert (await async_client.get(f"/api/v1/students/{unknown}/state")).status_code == 404
-    assert (
-        await async_client.post(
-            f"/api/v1/students/{unknown}/circles",
-            json={"circle_id": "fluency-debates", "action": "join"},
-        )
-    ).status_code == 404
-    assert (
-        await async_client.post(
-            f"/api/v1/students/{unknown}/streak",
-            json={"outcome": "win"},
-        )
-    ).status_code == 404
-    assert (await async_client.post(f"/api/v1/students/{unknown}/passport/mint")).status_code == 404
-    assert (
-        await async_client.post(
-            "/api/v1/speaker-booth/analyze-stream",
-            json={
-                "student_id": unknown,
-                "topic": "Pitch without profile",
-                "transcript": "This should return 404 before streaming any diagnostics.",
-                "duration_seconds": 10.0,
-            },
-        )
-    ).status_code == 404
-    assert (
-        await async_client.post(
-            "/api/v1/speaker-booth/mint-badge",
-            json={
-                "student_id": unknown,
-                "fluency_tier": "Foundations",
-                "clarity_score": 80,
-                "confidence_score": 80,
-                "wpm": 130.0,
-            },
-        )
-    ).status_code == 404
 
     # Confirm zero phantom records were created in storage
     assert await mongo_manager.get_student_vault(unknown) is None
@@ -313,28 +290,35 @@ async def test_no_automatic_fabricated_demo_profiles_on_unknown_students(
 async def test_clean_student_profile_has_zero_fabricated_achievements_or_demerits(
     async_client: AsyncClient,
 ) -> None:
-    """Newly created student starts cleanly at 0/Foundations/Warmup with empty circles & badges."""
-    student_id = "stu_clean_onboard"
-    created = await mongo_manager.create_student_profile(
-        student_id=student_id,
+    """Newly registered student starts cleanly at 0/Foundations/Warmup with empty circles."""
+    from tests.auth_helpers import register_student_session
+
+    ctx = await register_student_session(
+        async_client,
+        email="zoya.n@campus.edu",
         display_alias="Zoya N.",
     )
-    assert created["display_alias"] == "Zoya N."
-    assert created["joined_circles"] == []
-    assert created["earned_badges"] == []
-    assert created["fluency_tier"] == "Foundations"
-    assert created["streak_count"] == 0
-    assert created["rank_tier"] == "Warmup"
-    assert created["appreciation_points"] == 0
-    assert created["private_demerit_points"] == 0
-    assert created["private_demerit_notes"] == []
-    assert created["private_email"] is None
+    student_id = ctx["student_id"]
+    vault = await mongo_manager.get_student_vault(student_id)
+    assert vault is not None
+    assert vault["display_alias"] == "Zoya N."
+    assert vault["joined_circles"] == []
+    assert vault["earned_badges"] == []
+    assert vault["fluency_tier"] == "Foundations"
+    assert vault["streak_count"] == 0
+    assert vault["rank_tier"] == "Warmup"
+    assert vault["appreciation_points"] == 0
+    assert vault["private_demerit_points"] == 0
+    assert vault["private_demerit_notes"] == []
 
     with pytest.raises(StudentAlreadyExistsError):
         await mongo_manager.create_student_profile(student_id=student_id, display_alias="Dup")
 
     # Minting passport with zero joined circles must NOT fabricate 'Fluency Debates'
-    mint_resp = await async_client.post(f"/api/v1/students/{student_id}/passport/mint")
+    mint_resp = await async_client.post(
+        "/api/v1/students/me/passport/mint",
+        headers=ctx["headers"],
+    )
     assert mint_resp.status_code == 201
     minted = mint_resp.json()
     assert minted["streak_count"] == 0

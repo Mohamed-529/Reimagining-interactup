@@ -19,7 +19,11 @@ from app.core.auth import (
 )
 from app.core.config import Settings, get_settings
 from app.core.security import limiter
-from app.db.mongodb import UserAlreadyExistsError, mongo_manager
+from app.db.mongodb import (
+    DEFAULT_INDEPENDENT_COLLEGE_ID,
+    UserAlreadyExistsError,
+    mongo_manager,
+)
 from app.schemas.auth import (
     AuthLoginRequest,
     AuthLogoutResponse,
@@ -62,6 +66,17 @@ async def register_student(
 ) -> AuthSessionResponse:
     """Register a new student account with Argon2id hashing and clean 0-state onboarding."""
     settings = _resolve_settings(request)
+    if payload.college_slug is not None:
+        college = await mongo_manager.get_college_by_slug(payload.college_slug)
+        if college is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="College workspace not found.",
+            )
+        resolved_college_id = str(college["college_id"])
+    else:
+        resolved_college_id = DEFAULT_INDEPENDENT_COLLEGE_ID
+
     user_id = f"usr_{secrets.token_urlsafe(12)}"
     student_id = f"stu_{secrets.token_urlsafe(12)}"
     password_hash = hash_password(payload.password)
@@ -73,7 +88,7 @@ async def register_student(
             display_alias=payload.display_alias,
             password_hash=password_hash,
             role="student",
-            college_id=None,
+            college_id=resolved_college_id,
             student_id=student_id,
         )
     except UserAlreadyExistsError as exc:
@@ -88,6 +103,7 @@ async def register_student(
             student_id=student_id,
             display_alias=payload.display_alias,
             private_email=payload.email,
+            college_id=resolved_college_id,
         )
     except Exception:
         await mongo_manager.delete_user_by_id(user_id)

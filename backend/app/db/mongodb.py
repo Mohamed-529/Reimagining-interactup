@@ -16,6 +16,8 @@ logger = logging.getLogger("app.db.mongodb")
 
 RankTier = Literal["Warmup", "Fluent", "Keynote", "Sovereign"]
 
+DEFAULT_INDEPENDENT_COLLEGE_ID = "col_independent"
+
 CIRCLE_ID_TO_BADGE: dict[str, str] = {
     "fluency-debates": "Fluency Debates",
     "wellness-circles": "Wellness Circles",
@@ -26,6 +28,7 @@ CIRCLE_ID_TO_BADGE: dict[str, str] = {
 
 PUBLIC_STUDENT_FIELDS: tuple[str, ...] = (
     "student_id",
+    "college_id",
     "display_alias",
     "joined_circles",
     "earned_badges",
@@ -68,6 +71,14 @@ class SessionNotFoundError(LookupError):
     """Raised when a session record does not exist or is no longer active."""
 
 
+class CollegeAlreadyExistsError(ValueError):
+    """Raised when attempting to create a duplicate college tenant slug or ID."""
+
+
+class CollegeNotFoundError(LookupError):
+    """Raised when a requested college tenant does not exist or is inactive."""
+
+
 def compute_rank_tier(streak_count: int) -> RankTier:
     """Compute canonical Streak Ladder rank tier without demoting paused rungs."""
     if streak_count >= 60:
@@ -84,6 +95,7 @@ def _initial_student_document(
     display_alias: str,
     private_email: str | None = None,
     *,
+    college_id: str = DEFAULT_INDEPENDENT_COLLEGE_ID,
     private_demerit_points: int = 0,
     private_demerit_notes: list[str] | None = None,
 ) -> dict[str, Any]:
@@ -91,6 +103,7 @@ def _initial_student_document(
     now = datetime.now(UTC).isoformat()
     return {
         "student_id": student_id,
+        "college_id": college_id,
         "display_alias": display_alias,
         "joined_circles": [],
         "earned_badges": [],
@@ -123,6 +136,7 @@ class MongoManager:
         self._environment: str = "development"
         self._allow_in_memory_fallback: bool = False
         self._in_memory_enabled: bool = False
+        self._memory_colleges: dict[str, dict[str, Any]] = {}
         self._memory_students: dict[str, dict[str, Any]] = {}
         self._memory_passports: dict[str, dict[str, Any]] = {}
         self._memory_sessions: list[dict[str, Any]] = []
@@ -162,6 +176,18 @@ class MongoManager:
         if self._db is None:
             raise StorageUnavailableError("Cannot create indexes without an active MongoDB handle.")
 
+        # College multi-tenant indexes
+        await self._db["colleges"].create_index(
+            [("college_id", ASCENDING)],
+            unique=True,
+            name="uq_colleges_college_id",
+        )
+        await self._db["colleges"].create_index(
+            [("slug", ASCENDING)],
+            unique=True,
+            name="uq_colleges_slug",
+        )
+
         await self._db["student_profiles"].create_index(
             [("student_id", ASCENDING)],
             unique=True,
@@ -169,7 +195,8 @@ class MongoManager:
         )
         await self._db["student_profiles"].create_index(
             [("college_id", ASCENDING), ("student_id", ASCENDING)],
-            name="idx_student_profiles_college_student",
+            unique=True,
+            name="uq_student_profiles_college_student",
         )
 
         await self._db["speaker_sessions"].create_index(
@@ -310,12 +337,139 @@ class MongoManager:
         self._in_memory_enabled = True
         self.clear_memory()
 
+    @staticmethod
+    def _student_filter(student_id: str, college_id: str | None = None) -> dict[str, Any]:
+        query: dict[str, Any] = {"student_id": student_id}
+        if college_id is not None:
+            query["college_id"] = college_id
+        return query
+
+    def _get_memory_student(
+        self,
+        student_id: str,
+        college_id: str | None = None,
+    ) -> dict[str, Any] | None:
+        vault = self._memory_students.get(student_id)
+        if vault is None:
+            return None
+        if college_id is not None and vault.get("college_id") != college_id:
+            return None
+        return vault
+
+    async def create_college(
+        self,
+        *,
+        college_id: str,
+        name: str,
+        slug: str,
+        domain: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a new isolated college tenant workspace."""
+        normalized_slug = slug.strip().lower()
+        normalized_domain = domain.strip().lower() if domain is not None else None
+        now = datetime.now(UTC).isoformat()
+        document: dict[str, Any] = {
+            "college_id": college_id,
+            "name": name.strip(),
+            "slug": normalized_slug,
+            "domain": normalized_domain,
+            "status": "active",
+            "created_at": now,
+            "updated_at": now,
+        }
+        if self._db is not None:
+            try:
+                await self._db["colleges"].insert_one(dict(document))
+            except DuplicateKeyError as exc:
+                raise CollegeAlreadyExistsError(
+                    f"College with slug '{normalized_slug}' already exists."
+                ) from exc
+            return deepcopy(document)
+
+        self._require_in_memory_allowed()
+        if any(c["slug"] == normalized_slug for c in self._memory_colleges.values()):
+            raise CollegeAlreadyExistsError(
+                f"College with slug '{normalized_slug}' already exists."
+            )
+        if college_id in self._memory_colleges:
+            raise CollegeAlreadyExistsError(f"College '{college_id}' already exists.")
+        self._memory_colleges[college_id] = deepcopy(document)
+        return deepcopy(document)
+
+    async def get_college_by_slug(self, slug: str) -> dict[str, Any] | None:
+        """Fetch an active college tenant by its unique lowercase slug."""
+        normalized_slug = slug.strip().lower()
+        if self._db is not None:
+            found = await self._db["colleges"].find_one(
+                {"slug": normalized_slug, "status": "active"},
+                {"_id": 0},
+            )
+            return dict(found) if found is not None else None
+
+        self._require_in_memory_allowed()
+        for existing in self._memory_colleges.values():
+            if existing["slug"] == normalized_slug and existing.get("status") == "active":
+                return deepcopy(existing)
+        return None
+
+    async def get_college_by_id(self, college_id: str) -> dict[str, Any] | None:
+        """Fetch a college tenant by its college_id."""
+        if self._db is not None:
+            found = await self._db["colleges"].find_one({"college_id": college_id}, {"_id": 0})
+            return dict(found) if found is not None else None
+
+        self._require_in_memory_allowed()
+        found = self._memory_colleges.get(college_id)
+        return deepcopy(found) if found is not None else None
+
+    async def list_colleges(self, limit: int = 100) -> list[dict[str, Any]]:
+        """List active college tenants sorted alphabetically by name."""
+        safe_limit = max(1, min(200, limit))
+        if self._db is not None:
+            cursor = (
+                self._db["colleges"].find({"status": "active"}, {"_id": 0}).sort("name", ASCENDING)
+            )
+            return await cursor.to_list(length=safe_limit)
+
+        self._require_in_memory_allowed()
+        active = [
+            deepcopy(doc) for doc in self._memory_colleges.values() if doc.get("status") == "active"
+        ]
+        active.sort(key=lambda item: str(item.get("name", "")).lower())
+        return active[:safe_limit]
+
+    async def list_students_by_college(
+        self,
+        college_id: str,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        """Return strictly sanitized public student profiles scoped to a single college tenant."""
+        safe_limit = max(1, min(200, limit))
+        if self._db is not None:
+            cursor = (
+                self._db["student_profiles"]
+                .find({"college_id": college_id}, {"_id": 0})
+                .sort("updated_at", DESCENDING)
+            )
+            docs = await cursor.to_list(length=safe_limit)
+            return [strip_private_fields(dict(doc)) for doc in docs]
+
+        self._require_in_memory_allowed()
+        matching = [
+            strip_private_fields(doc)
+            for doc in self._memory_students.values()
+            if doc.get("college_id") == college_id
+        ]
+        matching.sort(key=lambda item: str(item.get("updated_at", "")), reverse=True)
+        return matching[:safe_limit]
+
     async def create_student_profile(
         self,
         student_id: str,
         display_alias: str,
         private_email: str | None = None,
         *,
+        college_id: str = DEFAULT_INDEPENDENT_COLLEGE_ID,
         private_demerit_points: int = 0,
         private_demerit_notes: list[str] | None = None,
     ) -> dict[str, Any]:
@@ -324,6 +478,7 @@ class MongoManager:
             student_id=student_id,
             display_alias=display_alias,
             private_email=private_email,
+            college_id=college_id,
             private_demerit_points=private_demerit_points,
             private_demerit_notes=private_demerit_notes,
         )
@@ -342,22 +497,32 @@ class MongoManager:
         self._memory_students[student_id] = deepcopy(document)
         return deepcopy(document)
 
-    async def get_student_vault(self, student_id: str) -> dict[str, Any] | None:
-        """Fetch an existing internal student document without auto-creating fabricated defaults."""
+    async def get_student_vault(
+        self,
+        student_id: str,
+        *,
+        college_id: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Fetch an existing internal student document scoped by optional college_id."""
         if self._db is not None:
             found = await self._db["student_profiles"].find_one(
-                {"student_id": student_id},
+                self._student_filter(student_id, college_id),
                 {"_id": 0},
             )
             return dict(found) if found is not None else None
 
         self._require_in_memory_allowed()
-        existing = self._memory_students.get(student_id)
+        existing = self._get_memory_student(student_id, college_id)
         return deepcopy(existing) if existing is not None else None
 
-    async def get_student_public_state(self, student_id: str) -> dict[str, Any]:
+    async def get_student_public_state(
+        self,
+        student_id: str,
+        *,
+        college_id: str | None = None,
+    ) -> dict[str, Any]:
         """Return strictly sanitized student state (NEVER includes private demerits or PII)."""
-        vault = await self.get_student_vault(student_id=student_id)
+        vault = await self.get_student_vault(student_id=student_id, college_id=college_id)
         if vault is None:
             raise StudentNotFoundError(student_id)
         return strip_private_fields(vault)
@@ -367,13 +532,15 @@ class MongoManager:
         student_id: str,
         circle_id: str,
         action: Literal["join", "leave"],
+        *,
+        college_id: str | None = None,
     ) -> dict[str, Any]:
         """Atomically persist circle membership changes and return sanitized public state."""
         now = datetime.now(UTC).isoformat()
         if self._db is not None:
             array_op = "$addToSet" if action == "join" else "$pull"
             updated = await self._db["student_profiles"].find_one_and_update(
-                {"student_id": student_id},
+                self._student_filter(student_id, college_id),
                 {
                     array_op: {"joined_circles": circle_id},
                     "$set": {"updated_at": now},
@@ -386,7 +553,7 @@ class MongoManager:
             return strip_private_fields(dict(updated))
 
         self._require_in_memory_allowed()
-        vault = self._memory_students.get(student_id)
+        vault = self._get_memory_student(student_id, college_id)
         if vault is None:
             raise StudentNotFoundError(student_id)
         circles: list[str] = list(vault.get("joined_circles", []))
@@ -402,6 +569,8 @@ class MongoManager:
         self,
         student_id: str,
         badge_label: str,
+        *,
+        college_id: str | None = None,
     ) -> list[str]:
         """Atomically persist an earned Speaker Booth or achievement badge on the profile."""
         now = datetime.now(UTC).isoformat()
@@ -431,7 +600,7 @@ class MongoManager:
                 }
             ]
             updated = await self._db["student_profiles"].find_one_and_update(
-                {"student_id": student_id},
+                self._student_filter(student_id, college_id),
                 pipeline,
                 projection={"_id": 0, "earned_badges": 1},
                 return_document=ReturnDocument.AFTER,
@@ -441,7 +610,7 @@ class MongoManager:
             return [str(b) for b in updated.get("earned_badges", [])]
 
         self._require_in_memory_allowed()
-        vault = self._memory_students.get(student_id)
+        vault = self._get_memory_student(student_id, college_id)
         if vault is None:
             raise StudentNotFoundError(student_id)
         existing: list[str] = list(vault.get("earned_badges", []))
@@ -454,6 +623,8 @@ class MongoManager:
         self,
         student_id: str,
         outcome: Literal["win", "loss"],
+        *,
+        college_id: str | None = None,
     ) -> dict[str, Any]:
         """Atomically persist Pause-on-Loss streak state transitions.
 
@@ -506,7 +677,7 @@ class MongoManager:
                 }
 
             updated = await self._db["student_profiles"].find_one_and_update(
-                {"student_id": student_id},
+                self._student_filter(student_id, college_id),
                 update_spec,
                 projection={"_id": 0},
                 return_document=ReturnDocument.AFTER,
@@ -516,7 +687,7 @@ class MongoManager:
             return strip_private_fields(dict(updated))
 
         self._require_in_memory_allowed()
-        vault = self._memory_students.get(student_id)
+        vault = self._get_memory_student(student_id, college_id)
         if vault is None:
             raise StudentNotFoundError(student_id)
 
@@ -542,12 +713,99 @@ class MongoManager:
         confidence_score: int,
         confidence_tier: str,
         latency_ms: float,
+        *,
+        college_id: str | None = None,
+        advance_streak: bool = False,
     ) -> dict[str, Any]:
         """Persist a completed 30s Speaker Booth session and atomically update student profile."""
         now = datetime.now(UTC).isoformat()
-        session_doc: dict[str, Any] = {
+        resolved_college_id = college_id or DEFAULT_INDEPENDENT_COLLEGE_ID
+
+        if self._db is not None:
+            if advance_streak:
+                update_spec: dict[str, Any] | list[dict[str, Any]] = [
+                    {
+                        "$set": {
+                            "fluency_tier": confidence_tier,
+                            "completed_sessions": {"$add": ["$completed_sessions", 1]},
+                            "appreciation_points": {
+                                "$add": ["$appreciation_points", confidence_score]
+                            },
+                            "streak_count": {"$add": ["$streak_count", 1]},
+                            "streak_paused": False,
+                            "updated_at": now,
+                        }
+                    },
+                    {
+                        "$set": {
+                            "rank_tier": {
+                                "$switch": {
+                                    "branches": [
+                                        {
+                                            "case": {"$gte": ["$streak_count", 60]},
+                                            "then": "Sovereign",
+                                        },
+                                        {
+                                            "case": {"$gte": ["$streak_count", 30]},
+                                            "then": "Keynote",
+                                        },
+                                        {
+                                            "case": {"$gte": ["$streak_count", 14]},
+                                            "then": "Fluent",
+                                        },
+                                    ],
+                                    "default": "Warmup",
+                                }
+                            }
+                        }
+                    },
+                ]
+            else:
+                update_spec = {
+                    "$set": {
+                        "fluency_tier": confidence_tier,
+                        "updated_at": now,
+                    },
+                    "$inc": {
+                        "completed_sessions": 1,
+                        "appreciation_points": confidence_score,
+                    },
+                }
+
+            updated_profile = await self._db["student_profiles"].find_one_and_update(
+                self._student_filter(student_id, college_id),
+                update_spec,
+                projection={"_id": 0, "student_id": 1, "college_id": 1},
+                return_document=ReturnDocument.AFTER,
+            )
+            if updated_profile is None:
+                raise StudentNotFoundError(student_id)
+            session_college_id = str(updated_profile.get("college_id") or resolved_college_id)
+            session_doc: dict[str, Any] = {
+                "session_id": f"ses_{secrets.token_urlsafe(12)}",
+                "student_id": student_id,
+                "college_id": session_college_id,
+                "topic": topic,
+                "wpm": wpm,
+                "filler_count": filler_count,
+                "clarity_score": clarity_score,
+                "confidence_score": confidence_score,
+                "confidence_tier": confidence_tier,
+                "latency_ms": latency_ms,
+                "created_at": now,
+            }
+            await self._db["speaker_sessions"].insert_one(dict(session_doc))
+            return session_doc
+
+        self._require_in_memory_allowed()
+        vault = self._get_memory_student(student_id, college_id)
+        if vault is None:
+            raise StudentNotFoundError(student_id)
+        session_college_id = str(vault.get("college_id") or resolved_college_id)
+        session_doc = {
             "session_id": f"ses_{secrets.token_urlsafe(12)}",
             "student_id": student_id,
+            "college_id": session_college_id,
             "topic": topic,
             "wpm": wpm,
             "filler_count": filler_count,
@@ -557,57 +815,63 @@ class MongoManager:
             "latency_ms": latency_ms,
             "created_at": now,
         }
-
-        if self._db is not None:
-            updated_profile = await self._db["student_profiles"].find_one_and_update(
-                {"student_id": student_id},
-                {
-                    "$set": {
-                        "fluency_tier": confidence_tier,
-                        "updated_at": now,
-                    },
-                    "$inc": {
-                        "completed_sessions": 1,
-                        "appreciation_points": confidence_score,
-                    },
-                },
-                projection={"_id": 0, "student_id": 1},
-                return_document=ReturnDocument.AFTER,
-            )
-            if updated_profile is None:
-                raise StudentNotFoundError(student_id)
-            await self._db["speaker_sessions"].insert_one(dict(session_doc))
-            return session_doc
-
-        self._require_in_memory_allowed()
-        vault = self._memory_students.get(student_id)
-        if vault is None:
-            raise StudentNotFoundError(student_id)
         vault["fluency_tier"] = confidence_tier
         vault["completed_sessions"] = int(vault.get("completed_sessions", 0)) + 1
         vault["appreciation_points"] = int(vault["appreciation_points"]) + confidence_score
+        if advance_streak:
+            next_streak = int(vault["streak_count"]) + 1
+            vault["streak_count"] = next_streak
+            vault["streak_paused"] = False
+            vault["rank_tier"] = compute_rank_tier(next_streak)
         vault["updated_at"] = now
         self._memory_sessions.append(deepcopy(session_doc))
         return session_doc
+
+    async def get_speaker_session_by_id(
+        self,
+        session_id: str,
+        *,
+        student_id: str | None = None,
+        college_id: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Fetch a persisted speaker session strictly scoped to optional student_id & college_id."""
+        query: dict[str, Any] = {"session_id": session_id}
+        if student_id is not None:
+            query["student_id"] = student_id
+        if college_id is not None:
+            query["college_id"] = college_id
+
+        if self._db is not None:
+            found = await self._db["speaker_sessions"].find_one(query, {"_id": 0})
+            return dict(found) if found is not None else None
+
+        self._require_in_memory_allowed()
+        for item in self._memory_sessions:
+            if all(item.get(key) == val for key, val in query.items()):
+                return deepcopy(item)
+        return None
 
     async def list_speaker_sessions(
         self,
         student_id: str,
         limit: int = 50,
+        *,
+        college_id: str | None = None,
     ) -> list[dict[str, Any]]:
         """Return newest-first persisted speaker booth sessions for a student."""
         safe_limit = max(1, min(100, limit))
+        query = self._student_filter(student_id, college_id)
         if self._db is not None:
             cursor = (
-                self._db["speaker_sessions"]
-                .find({"student_id": student_id}, {"_id": 0})
-                .sort("created_at", DESCENDING)
+                self._db["speaker_sessions"].find(query, {"_id": 0}).sort("created_at", DESCENDING)
             )
             return await cursor.to_list(length=safe_limit)
 
         self._require_in_memory_allowed()
         matching = [
-            deepcopy(item) for item in self._memory_sessions if item.get("student_id") == student_id
+            deepcopy(item)
+            for item in self._memory_sessions
+            if all(item.get(key) == val for key, val in query.items())
         ]
         matching.sort(key=lambda item: str(item.get("created_at", "")), reverse=True)
         return matching[:safe_limit]
@@ -622,18 +886,22 @@ class MongoManager:
         appreciation_points: int,
         public_presentation_token: str = "",
         circle_badges: list[str] | None = None,
+        *,
+        college_id: str = DEFAULT_INDEPENDENT_COLLEGE_ID,
     ) -> dict[str, Any]:
         """Persist an immutable server-side SD-JWT passport record (full token stays sealed)."""
         now = datetime.now(UTC).isoformat()
         document: dict[str, Any] = {
             "passport_id": passport_id,
             "student_id": student_id,
+            "college_id": college_id,
             "issuer_credential": issuer_credential,
             "public_presentation_token": public_presentation_token,
             "fluency_tier": fluency_tier,
             "streak_count": streak_count,
             "appreciation_points": appreciation_points,
             "circle_badges": list(circle_badges) if circle_badges is not None else [],
+            "revoked_at": None,
             "created_at": now,
             "updated_at": now,
         }
@@ -645,16 +913,79 @@ class MongoManager:
         self._memory_passports[passport_id] = deepcopy(document)
         return document
 
-    async def get_passport_record(self, passport_id: str) -> dict[str, Any] | None:
-        """Fetch stored passport record by ID."""
+    async def get_passport_record(
+        self,
+        passport_id: str,
+        *,
+        student_id: str | None = None,
+        college_id: str | None = None,
+        active_only: bool = False,
+    ) -> dict[str, Any] | None:
+        """Fetch stored passport record scoped by optional student_id, college_id & active flag."""
+        query: dict[str, Any] = {"passport_id": passport_id}
+        if student_id is not None:
+            query["student_id"] = student_id
+        if college_id is not None:
+            query["college_id"] = college_id
+        if active_only:
+            query["revoked_at"] = None
+
         if self._db is not None:
-            return await self._db["growth_passports"].find_one(
-                {"passport_id": passport_id},
-                {"_id": 0},
-            )
+            found = await self._db["growth_passports"].find_one(query, {"_id": 0})
+            return dict(found) if found is not None else None
+
         self._require_in_memory_allowed()
         found = self._memory_passports.get(passport_id)
-        return deepcopy(found) if found is not None else None
+        if found is None:
+            return None
+        if student_id is not None and found.get("student_id") != student_id:
+            return None
+        if college_id is not None and found.get("college_id") != college_id:
+            return None
+        if active_only and found.get("revoked_at") is not None:
+            return None
+        return deepcopy(found)
+
+    async def revoke_passport_record(
+        self,
+        passport_id: str,
+        *,
+        student_id: str | None = None,
+        college_id: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Atomically mark a passport revoked within the authorized ownership or tenant scope."""
+        now = datetime.now(UTC).isoformat()
+        scope_query: dict[str, Any] = {"passport_id": passport_id}
+        if student_id is not None:
+            scope_query["student_id"] = student_id
+        if college_id is not None:
+            scope_query["college_id"] = college_id
+
+        if self._db is not None:
+            updated = await self._db["growth_passports"].find_one_and_update(
+                {**scope_query, "revoked_at": None},
+                {"$set": {"revoked_at": now, "updated_at": now}},
+                projection={"_id": 0},
+                return_document=ReturnDocument.AFTER,
+            )
+            if updated is not None:
+                return dict(updated)
+            # Idempotently return already-revoked record ONLY if inside caller's scope
+            existing = await self._db["growth_passports"].find_one(scope_query, {"_id": 0})
+            return dict(existing) if existing is not None else None
+
+        self._require_in_memory_allowed()
+        found = self._memory_passports.get(passport_id)
+        if found is None:
+            return None
+        if student_id is not None and found.get("student_id") != student_id:
+            return None
+        if college_id is not None and found.get("college_id") != college_id:
+            return None
+        if found.get("revoked_at") is None:
+            found["revoked_at"] = now
+            found["updated_at"] = now
+        return deepcopy(found)
 
     async def create_user(
         self,
@@ -859,6 +1190,7 @@ class MongoManager:
 
     def clear_memory(self) -> None:
         """Reset in-memory state between isolated test runs."""
+        self._memory_colleges.clear()
         self._memory_students.clear()
         self._memory_passports.clear()
         self._memory_sessions.clear()

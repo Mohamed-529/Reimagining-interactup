@@ -8,11 +8,26 @@ on:
 
 jobs:
   backend-security-and-lint:
-    name: Backend (Ruff + Pytest SD-JWT Privacy)
+    name: Backend (Ruff + Pytest Security & MongoDB Integration)
     runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: backend
+    env:
+      ENVIRONMENT: test
+      ALLOW_IN_MEMORY_FALLBACK: "true"
+      SESSION_SECRET: ci-pytest-ephemeral-session-secret-minimum-32-chars
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,10 +37,12 @@ jobs:
           cache-dependency-path: backend/requirements-dev.txt
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
-      - name: Run Ruff linter
-        run: ruff check app tests
-      - name: Run Pytest cryptographic privacy & API security tests
-        run: pytest -v
+      - name: Run Ruff linter & format check
+        run: |
+          ruff check app tests
+          ruff format --check app tests
+      - name: Run Pytest security, privacy, tenancy & live MongoDB tests
+        run: pytest -o addopts="-ra" -v
 
   frontend-typecheck-and-build:
     name: Frontend (Strict TS + ESLint + Vite Build)
@@ -50,7 +67,7 @@ jobs:
         run: npm run build
 
   e2e-accessibility:
-    name: E2E (Playwright + Axe-core + Live FastAPI SSE)
+    name: E2E (Playwright + Axe-core + Authenticated FastAPI SSE)
     runs-on: ubuntu-latest
     needs: [backend-security-and-lint, frontend-typecheck-and-build]
     steps:

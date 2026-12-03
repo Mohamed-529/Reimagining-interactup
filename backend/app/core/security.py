@@ -1,4 +1,4 @@
-"""Cryptographic SD-JWT Growth Passport authority, SlowAPI rate limiter, and HttpOnly cookies."""
+"""Cryptographic SD-JWT Growth Passport authority, SlowAPI rate limiter, and log redaction."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import time
 from typing import Any
 from urllib.parse import quote
 
-from fastapi import Response
 from jwcrypto import jwk
 from sd_jwt.common import SDObj
 from sd_jwt.holder import SDJWTHolder
@@ -48,7 +47,7 @@ DEFAULT_RECRUITER_DISCLOSURE: tuple[str, ...] = (
     "appreciation_points",
 )
 
-# SlowAPI rate limiter shared across rate-limited endpoints (e.g. AI Speaker Booth)
+# SlowAPI rate limiter shared across rate-limited endpoints
 limiter = Limiter(key_func=get_remote_address)
 
 
@@ -132,6 +131,8 @@ class GrowthPassportAuthority:
             SDObj("private_demerit_points"): payload.private_demerit_points,
             SDObj("private_demerit_notes"): list(payload.private_demerit_notes),
         }
+        if payload.college_id is not None:
+            user_claims["college_id"] = payload.college_id
         if payload.private_email is not None:
             user_claims[SDObj("private_email")] = payload.private_email
 
@@ -196,9 +197,13 @@ class GrowthPassportAuthority:
         if len(jwt_parts) != 3:
             raise PassportVerificationError("Malformed JWT structure inside SD-JWT presentation.")
 
-        def _resolve_issuer_key(issuer: str, _header: dict[str, Any]) -> jwk.JWK:
+        def _resolve_issuer_key(issuer: str, header: dict[str, Any]) -> jwk.JWK:
             if issuer != self.issuer:
                 raise PassportVerificationError(f"Untrusted SD-JWT issuer: {issuer}")
+            if header.get("alg") != SD_JWT_ALGORITHM:
+                raise PassportVerificationError("Unsupported SD-JWT signing algorithm.")
+            if header.get("kid") != self._key_id:
+                raise PassportVerificationError("Untrusted SD-JWT signing key identifier.")
             return self._public_jwk
 
         # Verify cryptographic ES256 signature and disclosure digests BEFORE inspecting raw payload
@@ -216,9 +221,18 @@ class GrowthPassportAuthority:
                 f"SD-JWT cryptographic verification failed: {exc}"
             ) from exc
 
+        now = int(time.time())
         exp = verified_payload.get("exp")
-        if not isinstance(exp, int) or exp < int(time.time()):
+        if not isinstance(exp, int) or exp < now:
             raise PassportVerificationError("SD-JWT Growth Passport has expired.")
+
+        iat = verified_payload.get("iat")
+        if not isinstance(iat, int) or iat > now + 60:
+            raise PassportVerificationError("SD-JWT Growth Passport issued-at claim is invalid.")
+
+        passport_id = str(verified_payload.get("jti", "")).strip()
+        if not passport_id:
+            raise PassportVerificationError("SD-JWT Growth Passport is missing a valid jti.")
 
         # Enforce zero leakage of private claims on recruiter verification output
         for forbidden_key in PRIVATE_PROTECTED_CLAIMS:
@@ -237,11 +251,14 @@ class GrowthPassportAuthority:
                 disclosed_public[claim_name] = verified_payload[claim_name]
 
         hidden_digest_count = max(0, total_sd_digests - len(disclosed_public))
+        raw_college_id = verified_payload.get("college_id")
 
         return {
             "verified": True,
+            "passport_id": passport_id,
             "issuer": str(verified_payload["iss"]),
             "subject": str(verified_payload["sub"]),
+            "college_id": str(raw_college_id) if raw_college_id is not None else None,
             "display_alias": str(verified_payload.get("display_alias", "")),
             "disclosed_claims": disclosed_public,
             "hidden_digest_count": hidden_digest_count,
@@ -249,28 +266,11 @@ class GrowthPassportAuthority:
         }
 
 
-def set_passport_session_cookie(
-    response: Response,
-    passport_id: str,
-    settings: Settings | None = None,
-) -> None:
-    """Set a hardened HttpOnly session cookie (prevents localStorage token leakage)."""
-    active_settings = settings or get_settings()
-    response.set_cookie(
-        key=active_settings.cookie_name,
-        value=passport_id,
-        max_age=active_settings.cookie_max_age_seconds,
-        httponly=True,
-        secure=active_settings.effective_cookie_secure,
-        samesite=active_settings.cookie_samesite,
-        path="/",
-    )
-
-
 _SENSITIVE_LOG_PATTERN = re.compile(
     r"(private_demerit_points|private_demerit_notes|private_email|"
     r"confidential coaching note[^\n]*|internal mentor flag[^\n]*|"
-    r"[a-z0-9._%+-]+\.private\.pii@[a-z0-9.-]+|"
+    r"[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|"
+    r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(?:~[A-Za-z0-9_-]*)+|"
     r"(?:password_hash|password|session_token|interactup_session|csrf_token|x-csrf-token)"
     r"\s*[=:]\s*[^\s,;\"']+)",
     re.IGNORECASE,
@@ -280,7 +280,7 @@ _LOG_FACTORY_INSTALLED = False
 
 
 class PrivacyRedactionFilter(logging.Filter):
-    """Logging filter that strips private demerit/PII fields from every emitted log record."""
+    """Logging filter that strips private demerit/PII/secret fields from every emitted log."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         rendered = record.getMessage()

@@ -16,13 +16,20 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.api.routes.auth import router as auth_router
+from app.api.routes.colleges import router as colleges_router
 from app.api.routes.health import router as health_router
 from app.api.routes.passport import router as passport_router
 from app.api.routes.speaker_booth import router as speaker_booth_router
 from app.api.routes.students import router as students_router
 from app.core.config import Settings, get_settings
 from app.core.security import install_privacy_log_filters, limiter
-from app.db.mongodb import StorageUnavailableError, StudentNotFoundError, mongo_manager
+from app.db.mongodb import (
+    CollegeAlreadyExistsError,
+    CollegeNotFoundError,
+    StorageUnavailableError,
+    StudentNotFoundError,
+    mongo_manager,
+)
 
 logger = logging.getLogger("app.http")
 
@@ -97,6 +104,26 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
             content={"detail": "Student profile not found."},
         )
 
+    @app.exception_handler(CollegeNotFoundError)
+    async def college_not_found_exception_handler(
+        _request: Request,
+        _exc: CollegeNotFoundError,
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"detail": "College workspace not found."},
+        )
+
+    @app.exception_handler(CollegeAlreadyExistsError)
+    async def college_exists_exception_handler(
+        _request: Request,
+        _exc: CollegeAlreadyExistsError,
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={"detail": "A college workspace with this slug already exists."},
+        )
+
     @app.exception_handler(StorageUnavailableError)
     async def storage_unavailable_exception_handler(
         _request: Request,
@@ -144,6 +171,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
 
     api_prefix = "/api/v1"
     app.include_router(auth_router, prefix=api_prefix)
+    app.include_router(colleges_router, prefix=api_prefix)
     app.include_router(health_router, prefix=api_prefix)
     app.include_router(passport_router, prefix=api_prefix)
     app.include_router(speaker_booth_router, prefix=api_prefix)

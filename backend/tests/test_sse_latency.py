@@ -1,17 +1,21 @@
-"""20-concurrent SSE streaming latency benchmark (P95 TTFB < 250ms, SlowAPI active)."""
+"""20-concurrent authenticated SSE streaming latency benchmark (P95 TTFB < 250ms)."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import math
+import secrets
 import statistics
 import time
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 
-from app.db.mongodb import mongo_manager
+from app.core.auth import hash_session_token
+from app.core.config import get_settings
+from app.db.mongodb import DEFAULT_INDEPENDENT_COLLEGE_ID, mongo_manager
 from app.main import app
 
 
@@ -23,12 +27,53 @@ def _percentile(sorted_values: list[float], pct: float) -> float:
     return sorted_values[bounded]
 
 
-async def _run_single_asgi_sse_request(worker_index: int) -> tuple[float, list[float], float, int]:
-    """Stream a single SSE request through the full FastAPI ASGI stack with per-chunk timing."""
+async def _seed_worker_session(worker_index: int) -> tuple[str, str]:
+    settings = get_settings()
+    user_id = f"usr_bench_{worker_index:02d}"
+    student_id = f"stu_bench_{worker_index:02d}"
+    email = f"bench{worker_index:02d}@campus.edu"
+    alias = f"Builder {worker_index}"
+
+    bench_hash = "$".join(["", "argon2id", "v=19", "m=65536,t=3,p=4", "bench", "bench"])
+    await mongo_manager.create_user(
+        user_id=user_id,
+        email=email,
+        display_alias=alias,
+        password_hash=bench_hash,
+        role="student",
+        college_id=DEFAULT_INDEPENDENT_COLLEGE_ID,
+        student_id=student_id,
+    )
+    await mongo_manager.create_student_profile(
+        student_id=student_id,
+        display_alias=alias,
+        private_email=email,
+        college_id=DEFAULT_INDEPENDENT_COLLEGE_ID,
+    )
+    raw_sess = secrets.token_urlsafe(32)
+    raw_csrf = secrets.token_urlsafe(32)
+    await mongo_manager.create_auth_session(
+        session_id=f"sess_bench_{worker_index:02d}",
+        token_hash=hash_session_token(raw_sess, settings),
+        csrf_token_hash=hash_session_token(raw_csrf, settings),
+        user_id=user_id,
+        role="student",
+        college_id=DEFAULT_INDEPENDENT_COLLEGE_ID,
+        student_id=student_id,
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    return raw_sess, raw_csrf
+
+
+async def _run_single_asgi_sse_request(
+    worker_index: int,
+    raw_sess: str,
+    raw_csrf: str,
+) -> tuple[float, list[float], float, int]:
+    """Stream a single authenticated SSE request through FastAPI ASGI with per-chunk timing."""
+    settings = get_settings()
     body_bytes = json.dumps(
         {
-            "student_id": f"stu_bench_{worker_index:02d}",
-            "display_alias": f"Builder {worker_index}",
             "topic": "Pitch a zero-slop speaking trainer in 30 seconds",
             "transcript": (
                 "Um every student basically needs a safe podium to practice live speaking under "
@@ -40,22 +85,29 @@ async def _run_single_asgi_sse_request(worker_index: int) -> tuple[float, list[f
         }
     ).encode("utf-8")
 
+    cookie_hdr = (
+        f"{settings.session_cookie_name}={raw_sess}; {settings.csrf_cookie_name}={raw_csrf}"
+    ).encode("latin-1")
+
     scope: dict[str, Any] = {
         "type": "http",
         "asgi": {"version": "3.0"},
         "http_version": "1.1",
         "method": "POST",
-        "scheme": "http",
+        "scheme": "https",
         "path": "/api/v1/speaker-booth/analyze-stream",
         "raw_path": b"/api/v1/speaker-booth/analyze-stream",
         "query_string": b"",
         "headers": [
             (b"content-type", b"application/json"),
             (b"accept", b"text/event-stream"),
+            (b"origin", b"http://localhost:5173"),
+            (b"x-csrf-token", raw_csrf.encode("latin-1")),
+            (b"cookie", cookie_hdr),
             (b"content-length", str(len(body_bytes)).encode("ascii")),
         ],
         "client": (f"10.0.1.{worker_index + 1}", 50000 + worker_index),
-        "server": ("testserver", 80),
+        "server": ("testserver", 443),
     }
 
     body_sent = False
@@ -117,17 +169,14 @@ async def _run_single_asgi_sse_request(worker_index: int) -> tuple[float, list[f
 
 @pytest.mark.asyncio
 async def test_sse_20_concurrent_requests_p95_ttfb_under_250ms() -> None:
-    """Benchmark 20 concurrent SSE streams with SlowAPI active and assert P95 TTFB < 250ms."""
-    await asyncio.gather(
+    """Benchmark 20 concurrent authenticated SSE streams and assert P95 TTFB < 250ms."""
+    worker_sessions = await asyncio.gather(*(_seed_worker_session(i) for i in range(20)))
+    results = await asyncio.gather(
         *(
-            mongo_manager.create_student_profile(
-                student_id=f"stu_bench_{i:02d}",
-                display_alias=f"Builder {i}",
-            )
-            for i in range(20)
+            _run_single_asgi_sse_request(i, sess, csrf)
+            for i, (sess, csrf) in enumerate(worker_sessions)
         )
     )
-    results = await asyncio.gather(*(_run_single_asgi_sse_request(i) for i in range(20)))
 
     ttfbs = sorted(item[0] for item in results)
     inter_chunks = sorted(delta for item in results for delta in item[1])
