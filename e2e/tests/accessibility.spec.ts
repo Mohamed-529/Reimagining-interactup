@@ -133,4 +133,53 @@ test.describe('InteractUp Nexus 3D — Day 2 Storytelling, Accessibility & Reduc
       .analyze();
     expect(axeResults.violations).toEqual([]);
   });
+
+  test('renders Seasats atmospheric showcase, floating PiP windows, bottom pill dock & high-contrast daylight pillars with zero WCAG violations', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    // 1. Floating PiP showcase windows present around full-bleed 3D stage
+    await expect(page.getByTestId('pip-speaker-booth')).toBeVisible();
+    await expect(page.getByTestId('pip-streak-protection')).toBeVisible();
+    await expect(page.getByTestId('pip-recruiter-verify')).toBeVisible();
+
+    // 2. Signature floating bottom pill dock morphs active mode & hero headline
+    const dock = page.getByTestId('floating-pill-dock');
+    await expect(dock).toBeVisible();
+    await expect(page.getByTestId('dock-btn-students')).toHaveAttribute('aria-pressed', 'true');
+
+    await page.getByTestId('dock-btn-colleges').click();
+    await expect(page.getByTestId('dock-btn-colleges')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/university|campus|college/i);
+
+    await page.getByTestId('dock-btn-companies').click();
+    await expect(page.getByTestId('dock-btn-companies')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#audience-morph-section').getByRole('tabpanel')).toContainText(
+      'SD-JWT Verified Talent Vault',
+    );
+
+    // 3. High-contrast Daylight Mist editorial section ("Engineered for every ambition")
+    const daylight = page.getByTestId('daylight-pillars-section');
+    await expect(daylight).toBeVisible();
+    await expect(daylight.getByRole('heading', { level: 2 })).toContainText(
+      'Engineered for every ambition',
+    );
+    await expect(page.getByTestId('daylight-pillar-speaking-studio')).toBeVisible();
+    await expect(page.getByTestId('daylight-pillar-orbital-circles')).toBeVisible();
+    await expect(page.getByTestId('daylight-pillar-growth-passport')).toBeVisible();
+
+    await page
+      .getByTestId('daylight-pillar-growth-passport')
+      .getByRole('button', { name: 'Inspect Capabilities' })
+      .click();
+    await expect(page.getByTestId('daylight-pillar-growth-passport')).toContainText(
+      'Open Growth Passport',
+    );
+
+    const axeResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(axeResults.violations).toEqual([]);
+  });
 });

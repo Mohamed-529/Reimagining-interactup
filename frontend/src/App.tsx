@@ -4,7 +4,9 @@ import { JudgeInspectorDrawer } from './components/inspector/JudgeInspectorDrawe
 import { RecruiterVerifierPortal } from './components/passport/RecruiterVerifierPortal';
 import { SpeakerBooth } from './components/speaker-booth/SpeakerBooth';
 import { AudienceMorphShell } from './components/storytelling/AudienceMorphShell';
-import { BlackBoxStageHero } from './components/storytelling/BlackBoxStageHero';
+import { DaylightPillarsSection } from './components/storytelling/DaylightPillarsSection';
+import { FloatingDockSwitcher } from './components/storytelling/FloatingDockSwitcher';
+import { SeasatsScrollStage } from './components/storytelling/SeasatsScrollStage';
 import { SplitScrollStory } from './components/storytelling/SplitScrollStory';
 import { useBatteryAdaptiveMotion } from './hooks/useBatteryAdaptiveMotion';
 import { useLenisSmoothScroll } from './hooks/useLenisSmoothScroll';
@@ -270,7 +272,7 @@ export function App(): ReactNode {
 
   return (
     <>
-      <header className="site-header">
+      <header className="site-header seasats-header">
         <div className="container header-inner">
           <a href="#main-content" className="brand-mark">
             <span className="brand-cube" aria-hidden="true">
@@ -280,11 +282,11 @@ export function App(): ReactNode {
           </a>
 
           <nav className="header-nav" aria-label="Primary page sections">
-            <a className="header-nav-link" href="#audience-morph-section">
-              Overview
+            <a className="header-nav-link" href="#daylight-pillars-section">
+              Pillars
             </a>
-            <a className="header-nav-link" href="#impact-story-section">
-              Journey
+            <a className="header-nav-link" href="#audience-morph-section">
+              Perspectives
             </a>
             <a className="header-nav-link" href="#spatial-stage-section">
               Circles
@@ -299,69 +301,91 @@ export function App(): ReactNode {
         </div>
       </header>
 
-      <main id="main-content" className="container main-content">
-        <BlackBoxStageHero
+      <main id="main-content" className="main-fullbleed">
+        {/* 1 & 2. Full-Bleed Atmospheric Scroll-Choreographed 3D Stage + Floating PiP Windows */}
+        <SeasatsScrollStage
           activeAudience={audienceId}
           motionBudget={motionBudget}
           currentUser={currentUser}
           authBusy={authBusy}
           authError={authError}
+          streakCount={streakCount}
+          streakPaused={streakPaused}
+          savedSessionCount={savedSessions.length}
           onRegister={handleRegister}
           onLogin={handleLogin}
           onLogout={handleLogout}
         />
 
-        <AudienceMorphShell
-          activeAudience={audienceId}
-          onSelectAudience={setAudienceId}
+        {/* 4. High-Contrast Daylight Editorial Section ("Engineered for every ambition") */}
+        <DaylightPillarsSection
           reducedMotion={motionBudget.reducedMotion}
-        />
-
-        <SplitScrollStory reducedMotion={motionBudget.reducedMotion} />
-
-        <OrbitalCircleGraph
-          activeAudience={audienceId}
-          motionBudget={motionBudget}
-          joinedCircles={joinedCircles}
-          onToggleJoinCircle={handleToggleJoinCircle}
-        />
-
-        <SpeakerBooth
-          isAuthenticated={currentUser !== null}
-          studentName={activeStudentName}
-          motionBudget={motionBudget}
-          savedSessions={savedSessions}
-          achievements={achievements}
-          onSessionCompleted={handleSessionCompleted}
-          onPassportMinted={handlePassportUpdated}
-        />
-
-        <RecruiterVerifierPortal
-          isAuthenticated={currentUser !== null}
-          studentName={activeStudentName}
-          studentRole={activeStudentRole}
-          fluencyTier={fluencyTier}
-          reducedMotion={motionBudget.reducedMotion}
-          joinedCircles={joinedCircles}
-          earnedBadges={earnedBadges}
-          externalPassport={verifiedPassport}
+          savedSessionCount={savedSessions.length}
+          joinedCirclesCount={joinedCircles.length}
           streakCount={streakCount}
-          streakPaused={streakPaused}
-          appreciationPoints={appreciationPoints}
-          passportDirty={passportDirty}
-          onPauseOnLoss={handlePauseOnLoss}
-          onBeforeMint={flushStudentMutations}
-          onPassportUpdated={handlePassportUpdated}
-          onPassportRevoked={handlePassportRevoked}
         />
+
+        {/* Borderless Interactive SaaS Workspaces */}
+        <div className="container main-content workspace-flow">
+          <AudienceMorphShell
+            activeAudience={audienceId}
+            onSelectAudience={setAudienceId}
+            reducedMotion={motionBudget.reducedMotion}
+          />
+
+          <SplitScrollStory reducedMotion={motionBudget.reducedMotion} />
+
+          <OrbitalCircleGraph
+            activeAudience={audienceId}
+            motionBudget={motionBudget}
+            joinedCircles={joinedCircles}
+            onToggleJoinCircle={handleToggleJoinCircle}
+          />
+
+          <SpeakerBooth
+            isAuthenticated={currentUser !== null}
+            studentName={activeStudentName}
+            motionBudget={motionBudget}
+            savedSessions={savedSessions}
+            achievements={achievements}
+            onSessionCompleted={handleSessionCompleted}
+            onPassportMinted={handlePassportUpdated}
+          />
+
+          <RecruiterVerifierPortal
+            isAuthenticated={currentUser !== null}
+            studentName={activeStudentName}
+            studentRole={activeStudentRole}
+            fluencyTier={fluencyTier}
+            reducedMotion={motionBudget.reducedMotion}
+            joinedCircles={joinedCircles}
+            earnedBadges={earnedBadges}
+            externalPassport={verifiedPassport}
+            streakCount={streakCount}
+            streakPaused={streakPaused}
+            appreciationPoints={appreciationPoints}
+            passportDirty={passportDirty}
+            onPauseOnLoss={handlePauseOnLoss}
+            onBeforeMint={flushStudentMutations}
+            onPassportUpdated={handlePassportUpdated}
+            onPassportRevoked={handlePassportRevoked}
+          />
+        </div>
       </main>
 
-      <footer className="site-footer">
+      <footer className="site-footer seasats-footer">
         <div className="container footer-inner">
           <span>InteractUp Nexus &middot; Verified Youth Growth &amp; Opportunity Platform</span>
           <span>Privacy-first credentials for students, campuses &amp; hiring teams</span>
         </div>
       </footer>
+
+      {/* 3. Signature Seasats Bottom-Center Floating Pill Switcher Dock */}
+      <FloatingDockSwitcher
+        activeAudience={audienceId}
+        onSelectAudience={setAudienceId}
+        reducedMotion={motionBudget.reducedMotion}
+      />
 
       <JudgeInspectorDrawer
         motionBudget={motionBudget}
