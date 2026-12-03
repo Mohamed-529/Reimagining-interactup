@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -44,7 +44,7 @@ class PassportIssueRequest(StrictBaseModel):
     # Private fields: hashed as salted SD-JWT disclosures, NEVER exposed in recruiter presentations
     private_demerit_points: int = Field(ge=0, le=1000)
     private_demerit_notes: list[str] = Field(default_factory=list, max_length=20)
-    private_email: str = Field(min_length=5, max_length=254)
+    private_email: Annotated[str, Field(min_length=5, max_length=254)] | None = None
 
 
 class PassportIssueResponse(StrictBaseModel):
@@ -120,12 +120,11 @@ class SpeakerBoothStreamRequest(StrictBaseModel):
     transcript: str = Field(min_length=5, max_length=5000)
     duration_seconds: float = Field(gt=0.5, le=120.0)
     student_id: str = Field(
-        default="stu_ananya_2026",
         min_length=3,
         max_length=64,
         pattern=r"^[a-zA-Z0-9_-]+$",
     )
-    display_alias: str = Field(default="Ananya K.", min_length=2, max_length=64)
+    display_alias: Annotated[str, Field(min_length=2, max_length=64)] | None = None
 
 
 class SpeakerBoothStreamEvent(StrictBaseModel):
@@ -148,22 +147,18 @@ class SpeakerBadgeMintRequest(StrictBaseModel):
     """Strict payload to mint a verified Speaker Booth badge into an SD-JWT Growth Passport."""
 
     student_id: str = Field(
-        default="stu_ananya_2026",
         min_length=3,
         max_length=64,
         pattern=r"^[a-zA-Z0-9_-]+$",
     )
-    display_alias: str = Field(default="Ananya K.", min_length=2, max_length=64)
+    display_alias: Annotated[str, Field(min_length=2, max_length=64)] | None = None
     fluency_tier: FluencyTier
     clarity_score: int = Field(ge=0, le=100)
     confidence_score: int = Field(ge=0, le=100)
     wpm: float = Field(ge=0.0, le=400.0)
-    streak_count: int = Field(default=43, ge=1, le=3650)
-    appreciation_points: int = Field(default=1340, ge=0, le=1_000_000)
-    circle_badges: list[str] = Field(
-        default_factory=lambda: ["30s Speaker Booth", "Fluency Debates"],
-        max_length=12,
-    )
+    streak_count: int = Field(default=0, ge=0, le=3650)
+    appreciation_points: int = Field(default=0, ge=0, le=1_000_000)
+    circle_badges: list[str] = Field(default_factory=list, max_length=12)
 
 
 class PublicPassportMintResponse(StrictBaseModel):
@@ -213,7 +208,7 @@ class StreakUpdateRequest(StrictBaseModel):
 class HealthResponse(StrictBaseModel):
     """Service readiness payload."""
 
-    status: Literal["ok"]
+    status: Literal["ok", "unavailable"]
     service: str
     version: str
     environment: str

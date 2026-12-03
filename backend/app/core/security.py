@@ -20,7 +20,7 @@ from sd_jwt.verifier import SDJWTVerifier
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings, get_settings, validate_es256_private_jwk
 from app.schemas.passport import PassportIssueRequest
 
 SD_JWT_ALGORITHM = "ES256"
@@ -81,7 +81,12 @@ class GrowthPassportAuthority:
     @staticmethod
     def _load_or_generate_signing_key(settings: Settings) -> jwk.JWK:
         if settings.sd_jwt_issuer_jwk_json.strip():
-            return jwk.JWK.from_json(settings.sd_jwt_issuer_jwk_json)
+            return validate_es256_private_jwk(settings.sd_jwt_issuer_jwk_json)
+        if settings.environment == "production":
+            raise ValueError(
+                "Ephemeral ES256 signing keys are prohibited in production; "
+                "configure SD_JWT_ISSUER_JWK_JSON."
+            )
         return jwk.JWK.generate(kty="EC", crv="P-256")
 
     @property
@@ -126,8 +131,9 @@ class GrowthPassportAuthority:
             # Strictly private claims: stored ONLY as salted SHA-256 digests in the signed JWT
             SDObj("private_demerit_points"): payload.private_demerit_points,
             SDObj("private_demerit_notes"): list(payload.private_demerit_notes),
-            SDObj("private_email"): payload.private_email,
         }
+        if payload.private_email is not None:
+            user_claims[SDObj("private_email")] = payload.private_email
 
         issuer = SDJWTIssuer(
             user_claims=user_claims,

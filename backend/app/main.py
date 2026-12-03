@@ -21,18 +21,20 @@ from app.api.routes.speaker_booth import router as speaker_booth_router
 from app.api.routes.students import router as students_router
 from app.core.config import Settings, get_settings
 from app.core.security import install_privacy_log_filters, limiter
-from app.db.mongodb import mongo_manager
+from app.db.mongodb import StorageUnavailableError, StudentNotFoundError, mongo_manager
 
 logger = logging.getLogger("app.http")
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Manage Motor async MongoDB connection lifecycle."""
-    settings = get_settings()
+    settings: Settings = getattr(app.state, "settings", None) or get_settings()
     await mongo_manager.connect(
         mongodb_uri=settings.mongodb_uri,
         db_name=settings.mongodb_db_name,
+        environment=settings.environment,
+        allow_in_memory_fallback=settings.allow_in_memory_fallback,
     )
     try:
         yield
@@ -74,10 +76,33 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         redoc_url="/redoc" if settings.environment != "production" else None,
     )
 
+    # Store active settings on app state for lifespan & readiness checks
+    app.state.settings = settings
+
     # SlowAPI rate-limiting state and middleware
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     app.add_middleware(SlowAPIMiddleware)
+
+    @app.exception_handler(StudentNotFoundError)
+    async def student_not_found_exception_handler(
+        _request: Request,
+        _exc: StudentNotFoundError,
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"detail": "Student profile not found."},
+        )
+
+    @app.exception_handler(StorageUnavailableError)
+    async def storage_unavailable_exception_handler(
+        _request: Request,
+        _exc: StorageUnavailableError,
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": "Persistent storage is currently unavailable."},
+        )
 
     @app.exception_handler(RequestValidationError)
     async def sanitized_validation_exception_handler(

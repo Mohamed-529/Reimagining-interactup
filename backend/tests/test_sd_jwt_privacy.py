@@ -13,6 +13,7 @@ from app.core.security import (
     PassportVerificationError,
     decode_jwt_segment_unverified,
 )
+from app.db.mongodb import mongo_manager
 from app.schemas.passport import PassportIssueRequest
 
 
@@ -279,6 +280,16 @@ async def test_negative_security_zero_demerit_leakage_in_logs_errors_and_fronten
 
     caplog.set_level(logging.DEBUG)
     student_id = "stu_privacy_audit"
+    await mongo_manager.create_student_profile(
+        student_id=student_id,
+        display_alias="Audit Student",
+        private_email=f"{student_id}.private.pii@campus.edu",
+        private_demerit_points=7,
+        private_demerit_notes=[
+            "Confidential coaching note: missed Week 2 reflection",
+            "Internal mentor flag: paced above 185 WPM during initial warmup",
+        ],
+    )
     secret_fragments = (
         "private_demerit_points",
         "private_demerit_notes",

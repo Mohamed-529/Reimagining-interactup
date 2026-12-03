@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from app.db.mongodb import mongo_manager
 from app.main import app
 
 
@@ -117,6 +118,15 @@ async def _run_single_asgi_sse_request(worker_index: int) -> tuple[float, list[f
 @pytest.mark.asyncio
 async def test_sse_20_concurrent_requests_p95_ttfb_under_250ms() -> None:
     """Benchmark 20 concurrent SSE streams with SlowAPI active and assert P95 TTFB < 250ms."""
+    await asyncio.gather(
+        *(
+            mongo_manager.create_student_profile(
+                student_id=f"stu_bench_{i:02d}",
+                display_alias=f"Builder {i}",
+            )
+            for i in range(20)
+        )
+    )
     results = await asyncio.gather(*(_run_single_asgi_sse_request(i) for i in range(20)))
 
     ttfbs = sorted(item[0] for item in results)

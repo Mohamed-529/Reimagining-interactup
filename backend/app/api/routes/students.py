@@ -10,7 +10,7 @@ from app.core.security import (
     passport_authority,
     set_passport_session_cookie,
 )
-from app.db.mongodb import CIRCLE_ID_TO_BADGE, mongo_manager
+from app.db.mongodb import CIRCLE_ID_TO_BADGE, StudentNotFoundError, mongo_manager
 from app.schemas.passport import (
     CircleMembershipRequest,
     PassportIssueRequest,
@@ -83,13 +83,16 @@ async def mint_student_passport_from_vault(
     Private demerits and PII are read strictly server-side, hashed into salted SHA-256 _sd
     digests, and NEVER transmitted back in the browser response.
     """
-    vault = await mongo_manager.get_or_create_student_vault(student_id=student_id)
+    vault = await mongo_manager.get_student_vault(student_id=student_id)
+    if vault is None:
+        raise StudentNotFoundError(student_id)
     earned_badges = [str(b) for b in vault.get("earned_badges", [])]
     joined_circle_badges = [
         CIRCLE_ID_TO_BADGE.get(cid, cid) for cid in vault.get("joined_circles", [])
-    ] or ["Fluency Debates"]
+    ]
     circle_badges = list(dict.fromkeys([*earned_badges, *joined_circle_badges]))[:12]
 
+    raw_private_email = vault.get("private_email")
     issue_req = PassportIssueRequest(
         student_id=str(vault["student_id"]),
         display_alias=str(vault["display_alias"]),
@@ -99,7 +102,7 @@ async def mint_student_passport_from_vault(
         circle_badges=circle_badges,
         private_demerit_points=int(vault["private_demerit_points"]),
         private_demerit_notes=list(vault["private_demerit_notes"]),
-        private_email=str(vault["private_email"]),
+        private_email=str(raw_private_email) if raw_private_email is not None else None,
     )
 
     passport_id, full_sd_jwt = passport_authority.issue_growth_passport(issue_req)

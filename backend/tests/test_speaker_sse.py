@@ -9,6 +9,8 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
+from app.db.mongodb import mongo_manager
+
 
 def _parse_sse_events(raw_body: str) -> list[tuple[str, dict[str, Any]]]:
     """Parse RFC text/event-stream frames into (event_name, json_payload) pairs."""
@@ -32,6 +34,8 @@ async def test_sse_stream_emits_progressive_diagnostics_under_250ms(
     async_client: AsyncClient,
 ) -> None:
     """Verify progressive SSE frames, accurate filler/WPM math, and <250ms stream latency."""
+    student_id = "stu_sse_prog"
+    await mongo_manager.create_student_profile(student_id=student_id, display_alias="Surya M.")
     transcript = (
         "Um today we are basically solving campus stage fright by turning thirty second pitches "
         "into live measurable speaking fluency. Like most students actually freeze on stage "
@@ -41,6 +45,7 @@ async def test_sse_stream_emits_progressive_diagnostics_under_250ms(
     resp = await async_client.post(
         "/api/v1/speaker-booth/analyze-stream",
         json={
+            "student_id": student_id,
             "topic": "Fix campus stage fear in 30 seconds",
             "transcript": transcript,
             "duration_seconds": 15.0,
@@ -81,6 +86,8 @@ async def test_sse_stream_emits_progressive_diagnostics_under_250ms(
 @pytest.mark.asyncio
 async def test_sse_clean_keynote_pitch_reaches_keynote_tier(async_client: AsyncClient) -> None:
     """A zero-filler pitch at ~140 WPM earns Keynote fluency tier and high clarity."""
+    student_id = "stu_sse_keynote"
+    await mongo_manager.create_student_profile(student_id=student_id, display_alias="Kavya R.")
     transcript = (
         "Every student deserves a private obsidian podium to test ideas aloud before facing "
         "recruiters. InteractUp turns thirty seconds of spontaneous speech into verifiable "
@@ -90,6 +97,7 @@ async def test_sse_clean_keynote_pitch_reaches_keynote_tier(async_client: AsyncC
     resp = await async_client.post(
         "/api/v1/speaker-booth/analyze-stream",
         json={
+            "student_id": student_id,
             "topic": "Pitch InteractUp in 30 seconds",
             "transcript": transcript,
             "duration_seconds": 17.0,
@@ -107,10 +115,21 @@ async def test_sse_clean_keynote_pitch_reaches_keynote_tier(async_client: AsyncC
 
 @pytest.mark.asyncio
 async def test_sse_strict_pydantic_rejects_invalid_payloads(async_client: AsyncClient) -> None:
-    """Strict Pydantic v2 rejects string coercion, negative durations, and unknown extra keys."""
+    """Strict Pydantic v2 rejects missing student_id, coercion, negative durations & extra keys."""
+    missing_student_resp = await async_client.post(
+        "/api/v1/speaker-booth/analyze-stream",
+        json={
+            "topic": "Test topic",
+            "transcript": "Hello world speaking test transcript.",
+            "duration_seconds": 10.0,
+        },
+    )
+    assert missing_student_resp.status_code == 422
+
     coercion_resp = await async_client.post(
         "/api/v1/speaker-booth/analyze-stream",
         json={
+            "student_id": "stu_strict_1",
             "topic": "Test topic",
             "transcript": "Hello world speaking test transcript.",
             "duration_seconds": "15.0",
@@ -121,6 +140,7 @@ async def test_sse_strict_pydantic_rejects_invalid_payloads(async_client: AsyncC
     negative_resp = await async_client.post(
         "/api/v1/speaker-booth/analyze-stream",
         json={
+            "student_id": "stu_strict_1",
             "topic": "Test topic",
             "transcript": "Hello world speaking test transcript.",
             "duration_seconds": -2.0,
@@ -131,6 +151,7 @@ async def test_sse_strict_pydantic_rejects_invalid_payloads(async_client: AsyncC
     extra_resp = await async_client.post(
         "/api/v1/speaker-booth/analyze-stream",
         json={
+            "student_id": "stu_strict_1",
             "topic": "Test topic",
             "transcript": "Hello world speaking test transcript.",
             "duration_seconds": 10.0,
@@ -143,7 +164,10 @@ async def test_sse_strict_pydantic_rejects_invalid_payloads(async_client: AsyncC
 @pytest.mark.asyncio
 async def test_sse_endpoint_enforces_slowapi_rate_limit(async_client: AsyncClient) -> None:
     """Verify SlowAPI enforces 10/minute throttling on the SSE diagnostic stream endpoint."""
+    student_id = "stu_sse_ratelimit"
+    await mongo_manager.create_student_profile(student_id=student_id, display_alias="Rohan T.")
     body = {
+        "student_id": student_id,
         "topic": "Startup elevator pitch",
         "transcript": "Clear structured speaking builds trust fast with hiring teams.",
         "duration_seconds": 6.0,
@@ -162,10 +186,18 @@ async def test_mint_speaker_badge_into_verifiable_sd_jwt_passport(
     async_client: AsyncClient,
 ) -> None:
     """Verify Speaker Booth badges mint into ES256 SD-JWTs while sealing private demerits."""
+    student_id = "stu_sse_badge_mint"
+    await mongo_manager.create_student_profile(
+        student_id=student_id,
+        display_alias="Ananya K.",
+        private_email="ananya.private.pii@campus.edu",
+        private_demerit_points=4,
+        private_demerit_notes=["Confidential coaching note: pacing practice"],
+    )
     mint_resp = await async_client.post(
         "/api/v1/speaker-booth/mint-badge",
         json={
-            "student_id": "stu_ananya_2026",
+            "student_id": student_id,
             "display_alias": "Ananya K.",
             "fluency_tier": "Keynote",
             "clarity_score": 96,

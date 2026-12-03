@@ -2,20 +2,29 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
 
-import pytest
-from httpx import ASGITransport, AsyncClient
+# Explicitly opt into test-mode in-memory storage and a 32+ char test secret before importing app
+os.environ.setdefault("ENVIRONMENT", "test")
+os.environ.setdefault("ALLOW_IN_MEMORY_FALLBACK", "true")
+os.environ.setdefault(
+    "SESSION_SECRET",
+    "pytest-only-ephemeral-session-secret-minimum-32-chars",
+)
 
-from app.core.security import limiter
-from app.db.mongodb import mongo_manager
-from app.main import app
+import pytest  # noqa: E402
+from httpx import ASGITransport, AsyncClient  # noqa: E402
+
+from app.core.security import limiter  # noqa: E402
+from app.db.mongodb import mongo_manager  # noqa: E402
+from app.main import app  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def reset_state() -> None:
     """Ensure hermetic in-memory DB and rate-limiter buckets between tests."""
-    mongo_manager.clear_memory()
+    mongo_manager.enable_in_memory_for_test()
     limiter._storage.reset()
 
 

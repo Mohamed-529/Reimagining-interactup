@@ -1,14 +1,58 @@
 """Strict environment configuration powered by Pydantic v2 Settings."""
 
+from __future__ import annotations
+
+import json
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import AliasChoices, Field, field_validator
+from jwcrypto import jwk
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+MIN_SESSION_SECRET_LENGTH = 32
+
+
+def validate_es256_private_jwk(raw_jwk_json: str) -> jwk.JWK:
+    """Validate that a JSON string represents a valid EC P-256 private signing JWK."""
+    cleaned = raw_jwk_json.strip()
+    if not cleaned:
+        raise ValueError("ES256 issuer private JWK must not be empty.")
+
+    try:
+        parsed_obj = json.loads(cleaned)
+    except ValueError as exc:
+        raise ValueError("SD_JWT_ISSUER_JWK_JSON must be valid JSON.") from exc
+
+    if not isinstance(parsed_obj, dict):
+        raise ValueError("SD_JWT_ISSUER_JWK_JSON must be a JSON object.")
+
+    alg = parsed_obj.get("alg")
+    if alg is not None and alg != "ES256":
+        raise ValueError("SD_JWT_ISSUER_JWK_JSON 'alg' must be 'ES256' when specified.")
+
+    use = parsed_obj.get("use")
+    if use is not None and use != "sig":
+        raise ValueError("SD_JWT_ISSUER_JWK_JSON 'use' must be 'sig' when specified.")
+
+    try:
+        signing_key = jwk.JWK.from_json(cleaned)
+    except Exception as exc:
+        raise ValueError("SD_JWT_ISSUER_JWK_JSON is not a valid JWK.") from exc
+
+    if signing_key.get("kty") != "EC" or signing_key.get("crv") != "P-256":
+        raise ValueError("SD_JWT_ISSUER_JWK_JSON must be an EC P-256 key for ES256 signing.")
+
+    if not signing_key.has_private:
+        raise ValueError(
+            "SD_JWT_ISSUER_JWK_JSON must include the private key component ('d') for signing."
+        )
+
+    return signing_key
 
 
 class Settings(BaseSettings):
-    """Application settings with strict defaults for security hardening."""
+    """Application settings with fail-fast defaults for production security hardening."""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -21,9 +65,13 @@ class Settings(BaseSettings):
     app_name: str = "InteractUp Nexus 3D API"
     app_version: str = "0.1.0"
 
-    # Database
-    mongodb_uri: str = ""
+    # Database & explicit fallback gate (strictly prohibited in production)
+    mongodb_uri: str = Field(default="", repr=False)
     mongodb_db_name: str = "interactup_nexus"
+    allow_in_memory_fallback: bool = False
+
+    # Session signing / cryptographic secret (required, minimum 32 non-whitespace characters)
+    session_secret: SecretStr = Field(default=SecretStr(""))
 
     # Strict CORS (comma-separated string; accepts ALLOWED_ORIGINS or CORS_ORIGINS)
     allowed_origins: str = Field(
@@ -34,7 +82,7 @@ class Settings(BaseSettings):
 
     # SD-JWT cryptographic issuer settings
     sd_jwt_issuer: str = "https://api.interactup-nexus.local"
-    sd_jwt_issuer_jwk_json: str = ""
+    sd_jwt_issuer_jwk_json: str = Field(default="", repr=False)
     sd_jwt_ttl_seconds: int = Field(default=604800, ge=60, le=31_536_000)
 
     # HttpOnly cookie settings (never store sensitive tokens in localStorage)
@@ -57,14 +105,68 @@ class Settings(BaseSettings):
             raise ValueError("Wildcard '*' CORS origin is prohibited when credentials are enabled.")
         return ",".join(origins)
 
+    @field_validator("mongodb_uri")
+    @classmethod
+    def validate_mongodb_uri_scheme(cls, value: str) -> str:
+        cleaned = value.strip()
+        if cleaned and not cleaned.startswith(("mongodb://", "mongodb+srv://")):
+            raise ValueError("MONGODB_URI must start with 'mongodb://' or 'mongodb+srv://'.")
+        return cleaned
+
+    @field_validator("session_secret")
+    @classmethod
+    def validate_session_secret(cls, value: SecretStr) -> SecretStr:
+        raw = value.get_secret_value().strip()
+        if len(raw) < MIN_SESSION_SECRET_LENGTH:
+            raise ValueError(
+                f"SESSION_SECRET is required and must be at least "
+                f"{MIN_SESSION_SECRET_LENGTH} non-whitespace characters."
+            )
+        return SecretStr(raw)
+
+    @model_validator(mode="after")
+    def validate_environment_invariants(self) -> Settings:
+        has_mongo = bool(self.mongodb_uri.strip())
+        has_jwk = bool(self.sd_jwt_issuer_jwk_json.strip())
+
+        # Validate any provided issuer JWK immediately in all environments
+        if has_jwk:
+            validate_es256_private_jwk(self.sd_jwt_issuer_jwk_json)
+
+        if self.environment == "production":
+            if self.allow_in_memory_fallback:
+                raise ValueError(
+                    "ALLOW_IN_MEMORY_FALLBACK is prohibited when ENVIRONMENT=production."
+                )
+            if not has_mongo:
+                raise ValueError("MONGODB_URI is required when ENVIRONMENT=production.")
+            if not has_jwk:
+                raise ValueError("SD_JWT_ISSUER_JWK_JSON is required when ENVIRONMENT=production.")
+            if not self.cookie_secure:
+                raise ValueError("COOKIE_SECURE must be true when ENVIRONMENT=production.")
+            if any(not origin.startswith("https://") for origin in self.cors_origin_list):
+                raise ValueError("All ALLOWED_ORIGINS must use HTTPS when ENVIRONMENT=production.")
+            if not self.public_frontend_url.startswith("https://"):
+                raise ValueError("PUBLIC_FRONTEND_URL must use HTTPS when ENVIRONMENT=production.")
+            issuer_trimmed = self.sd_jwt_issuer.rstrip("/")
+            if not issuer_trimmed.startswith("https://") or issuer_trimmed.endswith(".local"):
+                raise ValueError(
+                    "SD_JWT_ISSUER must be a non-local HTTPS URL when ENVIRONMENT=production."
+                )
+        elif not has_mongo and not self.allow_in_memory_fallback:
+            raise ValueError(
+                "MONGODB_URI is required unless ALLOW_IN_MEMORY_FALLBACK=true is explicitly "
+                "configured in development or test."
+            )
+
+        return self
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
 
     @property
     def effective_cookie_secure(self) -> bool:
-        # In local development over HTTP, browsers drop Secure cookies on non-HTTPS origins
-        # other than localhost in some configurations; production always forces Secure=True.
         if self.environment == "production":
             return True
         return self.cookie_secure

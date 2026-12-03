@@ -16,7 +16,7 @@ from app.core.security import (
     passport_authority,
     set_passport_session_cookie,
 )
-from app.db.mongodb import CIRCLE_ID_TO_BADGE, mongo_manager
+from app.db.mongodb import CIRCLE_ID_TO_BADGE, StudentNotFoundError, mongo_manager
 from app.schemas.passport import (
     FluencyTier,
     PassportIssueRequest,
@@ -149,6 +149,10 @@ async def analyze_speech_stream(
     payload: SpeakerBoothStreamRequest,
 ) -> StreamingResponse:
     """Stream progressive AI Speaker Booth diagnostics via Server-Sent Events in <250ms."""
+    vault = await mongo_manager.get_student_vault(student_id=payload.student_id)
+    if vault is None:
+        raise StudentNotFoundError(payload.student_id)
+
     started = time.perf_counter()
     segments = _split_progressive_segments(payload.transcript)
     total_chunks = len(segments)
@@ -180,7 +184,6 @@ async def analyze_speech_stream(
             if is_final:
                 await mongo_manager.record_speaker_session(
                     student_id=payload.student_id,
-                    display_alias=payload.display_alias,
                     topic=payload.topic,
                     wpm=wpm,
                     filler_count=len(fillers),
@@ -209,16 +212,14 @@ async def mint_speaker_badge_passport(
     response: Response,
 ) -> PublicPassportMintResponse:
     """Mint a verified Speaker Booth badge into an SD-JWT using persisted MongoDB student state."""
-    vault = await mongo_manager.get_or_create_student_vault(
-        student_id=payload.student_id,
-        display_alias=payload.display_alias,
-    )
+    vault = await mongo_manager.get_student_vault(student_id=payload.student_id)
+    if vault is None:
+        raise StudentNotFoundError(payload.student_id)
 
     badge_label = f"Speaker Booth · {payload.fluency_tier} ({payload.clarity_score}% Clarity)"
     persisted_earned = await mongo_manager.record_earned_badge(
         student_id=payload.student_id,
         badge_label=badge_label,
-        display_alias=payload.display_alias,
     )
     persisted_circle_badges = [
         CIRCLE_ID_TO_BADGE.get(cid, cid) for cid in vault.get("joined_circles", [])
@@ -229,6 +230,7 @@ async def mint_speaker_badge_passport(
 
     effective_streak = max(int(vault["streak_count"]), payload.streak_count)
     effective_points = max(int(vault["appreciation_points"]), payload.appreciation_points)
+    raw_private_email = vault.get("private_email")
 
     issue_payload = PassportIssueRequest(
         student_id=str(vault["student_id"]),
@@ -240,7 +242,7 @@ async def mint_speaker_badge_passport(
         # Strictly read from server vault / MongoDB — never supplied by or echoed to frontend
         private_demerit_points=int(vault["private_demerit_points"]),
         private_demerit_notes=list(vault["private_demerit_notes"]),
-        private_email=str(vault["private_email"]),
+        private_email=str(raw_private_email) if raw_private_email is not None else None,
     )
 
     passport_id, full_sd_jwt = passport_authority.issue_growth_passport(issue_payload)
