@@ -30,7 +30,7 @@ def reset_state() -> None:
 
 @pytest.fixture
 async def async_client() -> AsyncIterator[AsyncClient]:
-    """Return an async HTTPX client wired directly to the FastAPI ASGI app."""
+    """Return an async HTTPX client wired over HTTPS to honor Secure HttpOnly cookies."""
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+    async with AsyncClient(transport=transport, base_url="https://testserver") as client:
         yield client

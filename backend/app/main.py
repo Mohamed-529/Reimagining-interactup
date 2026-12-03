@@ -15,6 +15,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
+from app.api.routes.auth import router as auth_router
 from app.api.routes.health import router as health_router
 from app.api.routes.passport import router as passport_router
 from app.api.routes.speaker_booth import router as speaker_booth_router
@@ -43,11 +44,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def _sanitize_validation_errors(raw_errors: tuple[Any, ...] | list[Any]) -> list[dict[str, Any]]:
-    """Strip raw input values and private_* field names from 422 validation responses."""
+    """Strip raw input values and private_*/password field names from 422 validation responses."""
     sanitized: list[dict[str, Any]] = []
     for err in raw_errors:
         loc_items = [
-            "[redacted]" if isinstance(part, str) and part.startswith("private_") else part
+            "[redacted]"
+            if isinstance(part, str) and (part.startswith("private_") or "password" in part.lower())
+            else part
             for part in err.get("loc", ())
         ]
         msg = str(err.get("msg", "Validation error"))
@@ -126,8 +129,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "Accept"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Accept", "X-CSRF-Token"],
     )
 
     @app.middleware("http")
@@ -140,6 +143,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         return response
 
     api_prefix = "/api/v1"
+    app.include_router(auth_router, prefix=api_prefix)
     app.include_router(health_router, prefix=api_prefix)
     app.include_router(passport_router, prefix=api_prefix)
     app.include_router(speaker_booth_router, prefix=api_prefix)

@@ -270,7 +270,9 @@ def set_passport_session_cookie(
 _SENSITIVE_LOG_PATTERN = re.compile(
     r"(private_demerit_points|private_demerit_notes|private_email|"
     r"confidential coaching note[^\n]*|internal mentor flag[^\n]*|"
-    r"[a-z0-9._%+-]+\.private\.pii@[a-z0-9.-]+)",
+    r"[a-z0-9._%+-]+\.private\.pii@[a-z0-9.-]+|"
+    r"(?:password_hash|password|session_token|interactup_session|csrf_token|x-csrf-token)"
+    r"\s*[=:]\s*[^\s,;\"']+)",
     re.IGNORECASE,
 )
 

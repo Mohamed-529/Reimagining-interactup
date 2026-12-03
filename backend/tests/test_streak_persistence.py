@@ -59,12 +59,38 @@ class _FakeMotorCollection:
         return _FakeMotorCursor(matching)
 
     async def insert_one(self, doc: dict[str, Any]) -> None:
-        for unique_field in ("student_id", "passport_id", "session_id"):
+        for unique_field in (
+            "student_id",
+            "passport_id",
+            "session_id",
+            "user_id",
+            "email",
+            "token_hash",
+        ):
             if unique_field in doc and any(
                 existing.get(unique_field) == doc[unique_field] for existing in self.docs
             ):
                 raise DuplicateKeyError(f"Duplicate value for {unique_field}")
         self.docs.append(deepcopy(doc))
+
+    async def delete_one(self, query: dict[str, Any]) -> None:
+        for idx, doc in enumerate(self.docs):
+            if all(doc.get(k) == v for k, v in query.items()):
+                self.docs.pop(idx)
+                return
+
+    async def update_many(
+        self,
+        query: dict[str, Any],
+        update: dict[str, Any],
+    ) -> Any:
+        modified = 0
+        for doc in self.docs:
+            if all(doc.get(k) == v for k, v in query.items()):
+                for field_name, value in update.get("$set", {}).items():
+                    doc[field_name] = deepcopy(value)
+                modified += 1
+        return type("_UpdateResult", (), {"modified_count": modified})()
 
     @staticmethod
     def _eval_expr(doc: dict[str, Any], expr: Any) -> Any:

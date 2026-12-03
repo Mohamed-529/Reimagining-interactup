@@ -60,6 +60,14 @@ class StudentAlreadyExistsError(ValueError):
     """Raised when attempting to create a duplicate student profile."""
 
 
+class UserAlreadyExistsError(ValueError):
+    """Raised when attempting to register an account with an already registered email."""
+
+
+class SessionNotFoundError(LookupError):
+    """Raised when a session record does not exist or is no longer active."""
+
+
 def compute_rank_tier(streak_count: int) -> RankTier:
     """Compute canonical Streak Ladder rank tier without demoting paused rungs."""
     if streak_count >= 60:
@@ -118,6 +126,8 @@ class MongoManager:
         self._memory_students: dict[str, dict[str, Any]] = {}
         self._memory_passports: dict[str, dict[str, Any]] = {}
         self._memory_sessions: list[dict[str, Any]] = []
+        self._memory_users: dict[str, dict[str, Any]] = {}
+        self._memory_auth_sessions: dict[str, dict[str, Any]] = {}
 
     @property
     def is_connected(self) -> bool:
@@ -189,6 +199,37 @@ class MongoManager:
         await self._db["growth_passports"].create_index(
             [("college_id", ASCENDING), ("student_id", ASCENDING), ("created_at", DESCENDING)],
             name="idx_growth_passports_college_student_created",
+        )
+
+        # Auth & server-side session indexes (including TTL expiration on sessions)
+        await self._db["users"].create_index(
+            [("user_id", ASCENDING)],
+            unique=True,
+            name="uq_users_user_id",
+        )
+        await self._db["users"].create_index(
+            [("email", ASCENDING)],
+            unique=True,
+            name="uq_users_email",
+        )
+        await self._db["users"].create_index(
+            [("college_id", ASCENDING), ("role", ASCENDING)],
+            name="idx_users_college_role",
+        )
+
+        await self._db["sessions"].create_index(
+            [("token_hash", ASCENDING)],
+            unique=True,
+            name="uq_sessions_token_hash",
+        )
+        await self._db["sessions"].create_index(
+            [("expires_at", ASCENDING)],
+            expireAfterSeconds=0,
+            name="ttl_sessions_expires_at",
+        )
+        await self._db["sessions"].create_index(
+            [("user_id", ASCENDING)],
+            name="idx_sessions_user_id",
         )
 
     async def connect(
@@ -615,11 +656,214 @@ class MongoManager:
         found = self._memory_passports.get(passport_id)
         return deepcopy(found) if found is not None else None
 
+    async def create_user(
+        self,
+        *,
+        user_id: str,
+        email: str,
+        display_alias: str,
+        password_hash: str,
+        role: str,
+        college_id: str | None = None,
+        student_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Persist a new authenticated account with normalized unique email."""
+        normalized_email = email.strip().lower()
+        now = datetime.now(UTC).isoformat()
+        document: dict[str, Any] = {
+            "user_id": user_id,
+            "email": normalized_email,
+            "display_alias": display_alias.strip(),
+            "password_hash": password_hash,
+            "role": role,
+            "college_id": college_id,
+            "student_id": student_id,
+            "status": "active",
+            "created_at": now,
+            "updated_at": now,
+        }
+        if self._db is not None:
+            try:
+                await self._db["users"].insert_one(dict(document))
+            except DuplicateKeyError as exc:
+                raise UserAlreadyExistsError("An account with this email already exists.") from exc
+            return deepcopy(document)
+
+        self._require_in_memory_allowed()
+        if any(existing["email"] == normalized_email for existing in self._memory_users.values()):
+            raise UserAlreadyExistsError("An account with this email already exists.")
+        if user_id in self._memory_users:
+            raise UserAlreadyExistsError("Duplicate user identifier.")
+        self._memory_users[user_id] = deepcopy(document)
+        return deepcopy(document)
+
+    async def get_user_by_email(self, email: str) -> dict[str, Any] | None:
+        """Fetch an internal user record by normalized lowercase email."""
+        normalized_email = email.strip().lower()
+        if self._db is not None:
+            found = await self._db["users"].find_one({"email": normalized_email}, {"_id": 0})
+            return dict(found) if found is not None else None
+
+        self._require_in_memory_allowed()
+        for existing in self._memory_users.values():
+            if existing["email"] == normalized_email:
+                return deepcopy(existing)
+        return None
+
+    async def get_user_by_id(self, user_id: str) -> dict[str, Any] | None:
+        """Fetch an internal user record by user_id."""
+        if self._db is not None:
+            found = await self._db["users"].find_one({"user_id": user_id}, {"_id": 0})
+            return dict(found) if found is not None else None
+
+        self._require_in_memory_allowed()
+        found = self._memory_users.get(user_id)
+        return deepcopy(found) if found is not None else None
+
+    async def update_user_password_hash(self, user_id: str, password_hash: str) -> None:
+        """Atomically upgrade a user's stored Argon2id hash when parameters change."""
+        now = datetime.now(UTC).isoformat()
+        if self._db is not None:
+            await self._db["users"].find_one_and_update(
+                {"user_id": user_id},
+                {"$set": {"password_hash": password_hash, "updated_at": now}},
+                projection={"_id": 0, "user_id": 1},
+                return_document=ReturnDocument.AFTER,
+            )
+            return
+
+        self._require_in_memory_allowed()
+        existing = self._memory_users.get(user_id)
+        if existing is not None:
+            existing["password_hash"] = password_hash
+            existing["updated_at"] = now
+
+    async def delete_user_by_id(self, user_id: str) -> None:
+        """Delete a user record (used strictly for transactional rollback on registration)."""
+        if self._db is not None:
+            await self._db["users"].delete_one({"user_id": user_id})
+            return
+
+        self._require_in_memory_allowed()
+        self._memory_users.pop(user_id, None)
+
+    async def create_auth_session(
+        self,
+        *,
+        session_id: str,
+        token_hash: str,
+        csrf_token_hash: str,
+        user_id: str,
+        role: str,
+        college_id: str | None,
+        student_id: str | None,
+        expires_at: datetime,
+    ) -> dict[str, Any]:
+        """Persist a server-side session storing ONLY keyed hashes (never raw tokens)."""
+        now = datetime.now(UTC)
+        expires_utc = expires_at.astimezone(UTC)
+        document: dict[str, Any] = {
+            "session_id": session_id,
+            "token_hash": token_hash,
+            "csrf_token_hash": csrf_token_hash,
+            "user_id": user_id,
+            "role": role,
+            "college_id": college_id,
+            "student_id": student_id,
+            "created_at": now,
+            "expires_at": expires_utc,
+            "revoked_at": None,
+        }
+        if self._db is not None:
+            await self._db["sessions"].insert_one(dict(document))
+            return deepcopy(document)
+
+        self._require_in_memory_allowed()
+        self._memory_auth_sessions[token_hash] = deepcopy(document)
+        return deepcopy(document)
+
+    async def get_active_auth_session_by_token_hash(
+        self,
+        token_hash: str,
+    ) -> dict[str, Any] | None:
+        """Return a session ONLY if it exists, is not revoked, and has not expired."""
+        now = datetime.now(UTC)
+        if self._db is not None:
+            found = await self._db["sessions"].find_one(
+                {
+                    "token_hash": token_hash,
+                    "revoked_at": None,
+                },
+                {"_id": 0},
+            )
+            if found is None:
+                return None
+            expires_at = found.get("expires_at")
+            if isinstance(expires_at, datetime):
+                expires_utc = (
+                    expires_at.replace(tzinfo=UTC)
+                    if expires_at.tzinfo is None
+                    else expires_at.astimezone(UTC)
+                )
+                if expires_utc <= now:
+                    return None
+            else:
+                return None
+            return dict(found)
+
+        self._require_in_memory_allowed()
+        found = self._memory_auth_sessions.get(token_hash)
+        if found is None or found.get("revoked_at") is not None:
+            return None
+        expires_at = found.get("expires_at")
+        if not isinstance(expires_at, datetime) or expires_at.astimezone(UTC) <= now:
+            return None
+        return deepcopy(found)
+
+    async def revoke_auth_session_by_token_hash(self, token_hash: str) -> bool:
+        """Atomically mark a single server-side session as revoked."""
+        now = datetime.now(UTC)
+        if self._db is not None:
+            updated = await self._db["sessions"].find_one_and_update(
+                {"token_hash": token_hash, "revoked_at": None},
+                {"$set": {"revoked_at": now}},
+                projection={"_id": 0, "session_id": 1},
+                return_document=ReturnDocument.AFTER,
+            )
+            return updated is not None
+
+        self._require_in_memory_allowed()
+        found = self._memory_auth_sessions.get(token_hash)
+        if found is None or found.get("revoked_at") is not None:
+            return False
+        found["revoked_at"] = now
+        return True
+
+    async def revoke_all_user_sessions(self, user_id: str) -> int:
+        """Revoke all active sessions belonging to a user across all devices."""
+        now = datetime.now(UTC)
+        if self._db is not None:
+            result = await self._db["sessions"].update_many(
+                {"user_id": user_id, "revoked_at": None},
+                {"$set": {"revoked_at": now}},
+            )
+            return int(result.modified_count)
+
+        self._require_in_memory_allowed()
+        revoked_count = 0
+        for session_doc in self._memory_auth_sessions.values():
+            if session_doc.get("user_id") == user_id and session_doc.get("revoked_at") is None:
+                session_doc["revoked_at"] = now
+                revoked_count += 1
+        return revoked_count
+
     def clear_memory(self) -> None:
         """Reset in-memory state between isolated test runs."""
         self._memory_students.clear()
         self._memory_passports.clear()
         self._memory_sessions.clear()
+        self._memory_users.clear()
+        self._memory_auth_sessions.clear()
 
 
 mongo_manager = MongoManager()

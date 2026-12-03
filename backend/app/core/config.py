@@ -85,15 +85,20 @@ class Settings(BaseSettings):
     sd_jwt_issuer_jwk_json: str = Field(default="", repr=False)
     sd_jwt_ttl_seconds: int = Field(default=604800, ge=60, le=31_536_000)
 
-    # HttpOnly cookie settings (never store sensitive tokens in localStorage)
+    # HttpOnly session & CSRF cookie settings (never store auth tokens in localStorage)
     cookie_name: str = "interactup_passport_session"
+    session_cookie_name: str = "interactup_session"
+    csrf_cookie_name: str = "interactup_csrf"
     cookie_secure: bool = True
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     cookie_max_age_seconds: int = Field(default=604800, ge=60, le=31_536_000)
+    session_ttl_seconds: int = Field(default=604800, ge=300, le=2_592_000)
 
     # SlowAPI rate limits
     speaker_booth_rate_limit: str = "10/minute"
     passport_issue_rate_limit: str = "30/minute"
+    auth_login_rate_limit: str = "10/minute"
+    auth_register_rate_limit: str = "5/minute"
 
     @field_validator("allowed_origins")
     @classmethod
