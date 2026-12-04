@@ -6,16 +6,21 @@
  */
 
 :root {
-  /* Palette — Obsidian Architectural Surfaces */
-  --bg-void: #080a0e;
-  --bg-surface: #10141c;
-  --bg-elevated: #171d28;
-  --bg-inset: #0b0e14;
+  /* Palette — Atmospheric Editorial Surfaces */
+  --bg-void: #070b10;
+  --bg-surface: #0e131b;
+  --bg-elevated: #151c27;
+  --bg-inset: #0a0e14;
+  --atmo-ocean-teal: #071318;
+  --atmo-dusk-amber: #1a1410;
+  --atmo-obsidian: #090d16;
 
-  /* Borders */
+  /* Borders & Hairlines */
   --border-subtle: #252f40;
   --border-strong: #3c4b66;
   --border-accent: rgba(245, 158, 11, 0.45);
+  --hairline: rgba(244, 246, 250, 0.14);
+  --hairline-strong: rgba(244, 246, 250, 0.26);
 
   /* Text Hierarchy (Calibrated >= 6.4:1 on --bg-surface) */
   --text-primary: #f4f6fa;
@@ -34,7 +39,8 @@
   --accent-redacted-bg: rgba(251, 113, 133, 0.12);
 
   /* Typography */
-  --font-display: 'Syne', 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --font-display: 'Syne', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
 

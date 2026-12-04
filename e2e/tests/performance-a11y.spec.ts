@@ -17,7 +17,7 @@ interface ProfilerWindow extends Window {
 }
 
 test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Session Persistence & WCAG Audit', () => {
-  test('profiles real requestAnimationFrame timing and Long Tasks during scroll & 3D orbital interaction', async ({
+  test('profiles real requestAnimationFrame timing and Long Tasks during scroll & 3D showcase interaction', async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -96,7 +96,7 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Session Persistenc
       };
     });
 
-    // Perform real smooth scroll sweep + 3D orbital node interaction while rAF profiler runs
+    // Perform real scroll choreography sweep + floating pill dock switches while rAF profiler runs
     await page.evaluate(() => {
       window.scrollTo({ top: 700, behavior: 'auto' });
     });
@@ -105,9 +105,9 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Session Persistenc
       window.scrollTo({ top: 1500, behavior: 'auto' });
     });
     await page.waitForTimeout(160);
-    await page.getByRole('tab', { name: /Startup Launchpad/ }).click();
+    await page.getByTestId('dock-btn-colleges').click();
     await page.waitForTimeout(160);
-    await page.getByRole('tab', { name: /Mind Nutrients/ }).click();
+    await page.getByTestId('dock-btn-companies').click();
     await page.waitForTimeout(160);
     await page.evaluate(() => {
       window.scrollTo({ top: 2400, behavior: 'auto' });
@@ -145,7 +145,7 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Session Persistenc
       }
     });
 
-    await page.goto('/');
+    await page.goto('/studio');
     await registerStudentAccount(page, {
       displayName: 'Diya Sharma',
       emailPrefix: 'persist',
@@ -173,7 +173,7 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Session Persistenc
     await expect(page.getByTestId('streak-status-badge')).toContainText(/paused · rung protected/i);
     await expect(page.getByTestId('streak-count-value')).toContainText('1 days');
 
-    // Ensure background mutations settle, then hard-reload to prove HttpOnly session + DB persistence
+    // Ensure background mutations settle, then hard-reload /studio to prove HttpOnly session + DB persistence
     await page.waitForTimeout(300);
     await page.reload();
 
@@ -211,10 +211,10 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Session Persistenc
     }
   });
 
-  test('passes WCAG 2.1 AA Axe-core across all 4 audience tabs and open Judge Inspector Drawer', async ({
+  test('passes WCAG 2.1 AA Axe-core across all 4 audience tabs and open Judge Inspector Drawer in /studio', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     const audienceSection = page.locator('#audience-morph-section');
     const tabNames = ['Students', 'Colleges', 'Companies', 'Communities'] as const;
 
