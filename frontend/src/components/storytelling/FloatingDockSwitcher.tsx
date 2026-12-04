@@ -7,7 +7,7 @@ interface DockItem {
   readonly index: string;
   readonly action: string;
   readonly role: string;
-  readonly targetHref: string;
+  readonly chapterId: string;
 }
 
 const DOCK_ITEMS: readonly DockItem[] = [
@@ -16,21 +16,21 @@ const DOCK_ITEMS: readonly DockItem[] = [
     index: '01',
     action: 'SPEAK',
     role: 'STUDENTS',
-    targetHref: '#speaker-booth-section',
+    chapterId: 'chapter-speak',
   },
   {
     id: 'colleges',
     index: '02',
     action: 'GROW',
     role: 'COLLEGES',
-    targetHref: '#spatial-stage-section',
+    chapterId: 'chapter-grow',
   },
   {
     id: 'companies',
     index: '03',
     action: 'VERIFY',
     role: 'COMPANIES',
-    targetHref: '#recruiter-portal-section',
+    chapterId: 'chapter-verify',
   },
 ];
 
@@ -110,7 +110,7 @@ export function FloatingDockSwitcher({
                   transition={
                     reducedMotion
                       ? { duration: 0 }
-                      : { type: 'spring', stiffness: 360, damping: 30 }
+                      : { type: 'spring', stiffness: 360, damping: 32 }
                   }
                 />
               )}

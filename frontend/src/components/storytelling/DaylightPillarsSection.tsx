@@ -6,6 +6,7 @@ interface DaylightPillarsSectionProps {
   readonly savedSessionCount: number;
   readonly joinedCirclesCount: number;
   readonly streakCount: number;
+  readonly onOpenStudio: (hash?: string) => void;
 }
 
 type PillarId = 'speaking-studio' | 'orbital-circles' | 'growth-passport';
@@ -18,7 +19,7 @@ interface PillarSpec {
   readonly summary: string;
   readonly detailBullets: readonly [string, string];
   readonly ctaLabel: string;
-  readonly ctaHref: string;
+  readonly ctaHash: string;
 }
 
 const PILLARS: readonly PillarSpec[] = [
@@ -34,7 +35,7 @@ const PILLARS: readonly PillarSpec[] = [
       '5 deterministic evidence checks guarantee authentic earned badges',
     ],
     ctaLabel: 'Open Speaking Studio',
-    ctaHref: '#speaker-booth-section',
+    ctaHash: '#speaker-booth-section',
   },
   {
     id: 'orbital-circles',
@@ -48,7 +49,7 @@ const PILLARS: readonly PillarSpec[] = [
       'Live cohort schedules, peer appreciation, and Pause-on-Loss momentum',
     ],
     ctaLabel: 'Explore Peer Circles',
-    ctaHref: '#spatial-stage-section',
+    ctaHash: '#spatial-stage-section',
   },
   {
     id: 'growth-passport',
@@ -62,7 +63,7 @@ const PILLARS: readonly PillarSpec[] = [
       'Zero transmission of private demerits, coaching notes, or personal email',
     ],
     ctaLabel: 'Open Growth Passport',
-    ctaHref: '#recruiter-portal-section',
+    ctaHash: '#recruiter-portal-section',
   },
 ];
 
@@ -71,6 +72,7 @@ export function DaylightPillarsSection({
   savedSessionCount,
   joinedCirclesCount,
   streakCount,
+  onOpenStudio,
 }: DaylightPillarsSectionProps): ReactNode {
   const [expandedId, setExpandedId] = useState<PillarId>('speaking-studio');
 
@@ -147,9 +149,15 @@ export function DaylightPillarsSection({
                         <li key={item}>{item}</li>
                       ))}
                     </ul>
-                    <a className="daylight-cta-link" href={pillar.ctaHref}>
+                    <button
+                      type="button"
+                      className="daylight-cta-link"
+                      onClick={() => {
+                        onOpenStudio(pillar.ctaHash);
+                      }}
+                    >
                       {pillar.ctaLabel} &rarr;
-                    </a>
+                    </button>
                   </motion.div>
                 )}
               </article>

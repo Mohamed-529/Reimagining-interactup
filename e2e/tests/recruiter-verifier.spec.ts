@@ -16,9 +16,9 @@ test.describe('InteractUp Nexus 3D — Authenticated Passport, Revocation & Insp
       consoleErrors.push(error.message);
     });
 
-    await page.goto('/');
+    await page.goto('/studio');
 
-    // 0. Real student registration starts cleanly at 0 days (zero fabricated demo data)
+    // 0. Real student registration via Auth Modal starts cleanly at 0 days (zero fabricated demo data)
     await registerStudentAccount(page, {
       displayName: 'Rohan Verma',
       emailPrefix: 'recruiter',

@@ -6,7 +6,7 @@ test.describe('InteractUp Nexus 3D — Authenticated Orbital Circles & Live SSE 
   test('interacts with all 5 orbital circles via keyboard, joins a circle, and toggles 2D accessible map', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await registerStudentAccount(page, {
       displayName: 'Meera Patel',
       emailPrefix: 'circles',
@@ -75,7 +75,7 @@ test.describe('InteractUp Nexus 3D — Authenticated Orbital Circles & Live SSE 
       consoleErrors.push(error.message);
     });
 
-    await page.goto('/');
+    await page.goto('/studio');
     await registerStudentAccount(page, {
       displayName: 'Ananya Kapoor',
       emailPrefix: 'booth',
@@ -143,7 +143,7 @@ test.describe('InteractUp Nexus 3D — Authenticated Orbital Circles & Live SSE 
       consoleErrors.push(error.message);
     });
 
-    await page.goto('/');
+    await page.goto('/studio');
     await registerStudentAccount(page, {
       displayName: 'Kabir Menon',
       emailPrefix: 'phase2audio',
@@ -199,7 +199,7 @@ test.describe('InteractUp Nexus 3D — Authenticated Orbital Circles & Live SSE 
     await expect(page.getByTestId('achievement-rule-audio_podium_verified')).toContainText('Earned');
     await expect(page.getByTestId('saved-sessions-history')).toContainText('Audio Verified');
 
-    // 3. Reload browser and confirm saved history & earned audio achievement persist from backend
+    // 3. Reload /studio and confirm saved history & earned audio achievement persist from backend
     await page.reload();
     await expect(page.getByTestId('hero-signed-in-bar')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('saved-sessions-history')).toContainText('2 Saved', {

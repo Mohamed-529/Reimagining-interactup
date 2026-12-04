@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { AuthModal, type AuthModalMode } from './components/auth/AuthModal';
 import { OrbitalCircleGraph } from './components/canvas/OrbitalCircleGraph';
 import { JudgeInspectorDrawer } from './components/inspector/JudgeInspectorDrawer';
 import { RecruiterVerifierPortal } from './components/passport/RecruiterVerifierPortal';
@@ -6,10 +7,13 @@ import { SpeakerBooth } from './components/speaker-booth/SpeakerBooth';
 import { AudienceMorphShell } from './components/storytelling/AudienceMorphShell';
 import { DaylightPillarsSection } from './components/storytelling/DaylightPillarsSection';
 import { FloatingDockSwitcher } from './components/storytelling/FloatingDockSwitcher';
+import { LandingCadencePreview } from './components/storytelling/LandingCadencePreview';
+import { LandingPassportPreview } from './components/storytelling/LandingPassportPreview';
 import { SeasatsScrollStage } from './components/storytelling/SeasatsScrollStage';
 import { SplitScrollStory } from './components/storytelling/SplitScrollStory';
 import { useBatteryAdaptiveMotion } from './hooks/useBatteryAdaptiveMotion';
 import { useLenisSmoothScroll } from './hooks/useLenisSmoothScroll';
+import { useRoutePath } from './hooks/useRoutePath';
 import {
   ApiRequestError,
   fetchCurrentUser,
@@ -37,7 +41,10 @@ import type {
 } from './types/passport';
 
 export function App(): ReactNode {
+  const { route, navigateTo } = useRoutePath();
   const [currentUser, setCurrentUser] = useState<AuthUserResponse | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('register');
   const [authBusy, setAuthBusy] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [audienceId, setAudienceId] = useState<AudienceId>('students');
@@ -55,6 +62,23 @@ export function App(): ReactNode {
 
   const motionBudget = useBatteryAdaptiveMotion();
   useLenisSmoothScroll(motionBudget.shouldAnimate3D);
+
+  const openAuthModal = useCallback((mode: AuthModalMode): void => {
+    setAuthError(null);
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  }, []);
+
+  const closeAuthModal = useCallback((): void => {
+    setAuthModalOpen(false);
+  }, []);
+
+  const openStudio = useCallback(
+    (hash?: string): void => {
+      navigateTo('studio', hash);
+    },
+    [navigateTo],
+  );
 
   const enqueueMutation = (task: () => Promise<void>): void => {
     mutationQueueRef.current = mutationQueueRef.current.then(task, task);
@@ -134,7 +158,7 @@ export function App(): ReactNode {
     };
   }, []);
 
-  const handleRegister = async (payload: AuthRegisterRequest): Promise<void> => {
+  const handleRegister = async (payload: AuthRegisterRequest): Promise<boolean> => {
     setAuthBusy(true);
     setAuthError(null);
     try {
@@ -142,18 +166,20 @@ export function App(): ReactNode {
       setCurrentUser(session.user);
       setVerifiedPassport(null);
       await refreshStudentWorkspace();
+      return true;
     } catch (error) {
       setAuthError(
         error instanceof ApiRequestError
           ? error.detail
           : 'Unable to create account right now. Please try again.',
       );
+      return false;
     } finally {
       setAuthBusy(false);
     }
   };
 
-  const handleLogin = async (payload: AuthLoginRequest): Promise<void> => {
+  const handleLogin = async (payload: AuthLoginRequest): Promise<boolean> => {
     setAuthBusy(true);
     setAuthError(null);
     try {
@@ -163,12 +189,14 @@ export function App(): ReactNode {
       if (session.user.role === 'student') {
         await refreshStudentWorkspace();
       }
+      return true;
     } catch (error) {
       setAuthError(
         error instanceof ApiRequestError
           ? error.detail
           : 'Invalid email or password.',
       );
+      return false;
     } finally {
       setAuthBusy(false);
     }
@@ -190,7 +218,9 @@ export function App(): ReactNode {
 
   const handleToggleJoinCircle = (circleId: CircleId): void => {
     if (currentUser === null) {
-      setAuthError('Create an account or sign in above to join campus circles.');
+      setAuthError('Create an account or sign in to join campus circles.');
+      setAuthModalMode('register');
+      setAuthModalOpen(true);
       return;
     }
     const action = joinedCircles.includes(circleId) ? 'leave' : 'join';
@@ -268,109 +298,262 @@ export function App(): ReactNode {
       ? currentUser.college_id === 'col_independent' || currentUser.college_id === null
         ? 'Independent Student Workspace'
         : `Campus Tenant · ${currentUser.college_id}`
-      : 'Sign in above to save verified progress';
+      : 'Sign in to save verified speaking progress';
 
   return (
     <>
       <header className="site-header seasats-header">
         <div className="container header-inner">
-          <a href="#main-content" className="brand-mark">
+          <a
+            href="/"
+            className="brand-mark"
+            onClick={(event) => {
+              event.preventDefault();
+              navigateTo('landing');
+            }}
+          >
             <span className="brand-cube" aria-hidden="true">
               IX
             </span>
             <span className="brand-title">InteractUp Nexus</span>
           </a>
 
-          <nav className="header-nav" aria-label="Primary page sections">
-            <a className="header-nav-link" href="#daylight-pillars-section">
-              Pillars
-            </a>
-            <a className="header-nav-link" href="#audience-morph-section">
-              Perspectives
-            </a>
-            <a className="header-nav-link" href="#spatial-stage-section">
-              Circles
-            </a>
-            <a className="header-nav-link" href="#speaker-booth-section">
-              Speaking Studio
-            </a>
-            <a className="header-nav-link" href="#recruiter-portal-section">
-              Growth Passport
-            </a>
+          <nav className="header-nav" aria-label="Primary navigation">
+            {route === 'landing' ? (
+              <>
+                <a className="header-nav-link" href="#chapter-speak">
+                  Chapters
+                </a>
+                <a className="header-nav-link" href="#daylight-pillars-section">
+                  Pillars
+                </a>
+                <a className="header-nav-link" href="#cadence-preview-section">
+                  30s Preview
+                </a>
+                <a className="header-nav-link" href="#passport-preview-section">
+                  Verify
+                </a>
+                <a
+                  className="header-nav-link header-nav-studio"
+                  href="/studio"
+                  data-testid="nav-studio-link"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    openStudio();
+                  }}
+                >
+                  Studio
+                </a>
+              </>
+            ) : (
+              <>
+                <a
+                  className="header-nav-link"
+                  href="/"
+                  data-testid="nav-showcase-link"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigateTo('landing');
+                  }}
+                >
+                  &larr; Showcase
+                </a>
+                <a className="header-nav-link" href="#audience-morph-section">
+                  Perspectives
+                </a>
+                <a className="header-nav-link" href="#spatial-stage-section">
+                  Circles
+                </a>
+                <a className="header-nav-link" href="#speaker-booth-section">
+                  Speaking Studio
+                </a>
+                <a className="header-nav-link" href="#recruiter-portal-section">
+                  Growth Passport
+                </a>
+              </>
+            )}
           </nav>
+
+          <div className="header-auth-controls">
+            {currentUser !== null ? (
+              <div
+                className="header-session-pill"
+                data-testid="hero-signed-in-bar"
+                role="region"
+                aria-label="Active student account session"
+              >
+                <span className="header-session-name" data-testid="signed-in-alias">
+                  {currentUser.display_alias}
+                </span>
+                <button
+                  type="button"
+                  className="header-signout-btn"
+                  data-testid="auth-logout-button"
+                  disabled={authBusy}
+                  onClick={() => {
+                    void handleLogout();
+                  }}
+                >
+                  {authBusy ? 'Signing Out...' : 'Sign Out'}
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="header-auth-link"
+                  data-testid="header-signin-btn"
+                  onClick={() => {
+                    openAuthModal('login');
+                  }}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  className="header-auth-cta"
+                  data-testid="header-start-free-btn"
+                  onClick={() => {
+                    openAuthModal('register');
+                  }}
+                >
+                  Start Free
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
-      <main id="main-content" className="main-fullbleed">
-        {/* 1 & 2. Full-Bleed Atmospheric Scroll-Choreographed 3D Stage + Floating PiP Windows */}
-        <SeasatsScrollStage
-          activeAudience={audienceId}
-          motionBudget={motionBudget}
-          currentUser={currentUser}
-          authBusy={authBusy}
-          authError={authError}
-          streakCount={streakCount}
-          streakPaused={streakPaused}
-          savedSessionCount={savedSessions.length}
-          onRegister={handleRegister}
-          onLogin={handleLogin}
-          onLogout={handleLogout}
-        />
+      <main id="main-content" className={route === 'landing' ? 'main-fullbleed' : 'main-studio'}>
+        {route === 'landing' ? (
+          <>
+            {/* 1 & 2. Full-Bleed 100vh Cinematic Hero + Pinned Scroll-Choreographed 3D Stage */}
+            <SeasatsScrollStage
+              activeAudience={audienceId}
+              motionBudget={motionBudget}
+              currentUser={currentUser}
+              streakCount={streakCount}
+              streakPaused={streakPaused}
+              savedSessionCount={savedSessions.length}
+              onOpenAuthModal={openAuthModal}
+              onOpenStudio={openStudio}
+            />
 
-        {/* 4. High-Contrast Daylight Editorial Section ("Engineered for every ambition") */}
-        <DaylightPillarsSection
-          reducedMotion={motionBudget.reducedMotion}
-          savedSessionCount={savedSessions.length}
-          joinedCirclesCount={joinedCircles.length}
-          streakCount={streakCount}
-        />
+            {/* Daylight Mist Editorial Breath ("Engineered for every ambition") */}
+            <DaylightPillarsSection
+              reducedMotion={motionBudget.reducedMotion}
+              savedSessionCount={savedSessions.length}
+              joinedCirclesCount={joinedCircles.length}
+              streakCount={streakCount}
+              onOpenStudio={openStudio}
+            />
 
-        {/* Borderless Interactive SaaS Workspaces */}
-        <div className="container main-content workspace-flow">
-          <AudienceMorphShell
-            activeAudience={audienceId}
-            onSelectAudience={setAudienceId}
-            reducedMotion={motionBudget.reducedMotion}
-          />
+            {/* 3. Clean Minimal Interactive Landing Previews (Zero embedded dashboard clutter) */}
+            <LandingCadencePreview
+              reducedMotion={motionBudget.reducedMotion}
+              savedSessionCount={savedSessions.length}
+              onOpenStudio={openStudio}
+            />
 
-          <SplitScrollStory reducedMotion={motionBudget.reducedMotion} />
+            <LandingPassportPreview
+              studentName={activeStudentName}
+              streakCount={streakCount}
+              joinedCirclesCount={joinedCircles.length}
+              onOpenStudio={openStudio}
+            />
+          </>
+        ) : (
+          <div className="container main-content studio-workspace-shell" data-testid="studio-route-root">
+            <section className="studio-banner" aria-labelledby="studio-page-heading">
+              <div className="studio-banner-copy">
+                <div className="hero-eyebrow-row">
+                  <span className="cinematic-kicker">INTERACTUP STUDIO WORKSPACE</span>
+                  {!motionBudget.shouldAnimate3D && (
+                    <span className="badge badge-cyan" data-testid="motion-budget-badge">
+                      Reduced Motion Active
+                    </span>
+                  )}
+                </div>
+                <h1 id="studio-page-heading" className="studio-banner-heading">
+                  Practice, grow &amp; verify in one private workspace.
+                </h1>
+                <p className="studio-banner-lead">
+                  {currentUser !== null
+                    ? `Signed in as ${currentUser.display_alias}. Every speaking session, circle enrollment, and Growth Passport credential saves cleanly to your account.`
+                    : 'Explore the 3D Orbital Circles, 30s Speaking Studio, and Recruiter Verifier below. Sign in or create a free account to save verified progress.'}
+                </p>
+              </div>
+              {currentUser === null && (
+                <div className="studio-banner-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    data-testid="studio-start-free-btn"
+                    onClick={() => {
+                      openAuthModal('register');
+                    }}
+                  >
+                    Create Free Account
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      openAuthModal('login');
+                    }}
+                  >
+                    Sign In
+                  </button>
+                </div>
+              )}
+            </section>
 
-          <OrbitalCircleGraph
-            activeAudience={audienceId}
-            motionBudget={motionBudget}
-            joinedCircles={joinedCircles}
-            onToggleJoinCircle={handleToggleJoinCircle}
-          />
+            <AudienceMorphShell
+              activeAudience={audienceId}
+              onSelectAudience={setAudienceId}
+              reducedMotion={motionBudget.reducedMotion}
+            />
 
-          <SpeakerBooth
-            isAuthenticated={currentUser !== null}
-            studentName={activeStudentName}
-            motionBudget={motionBudget}
-            savedSessions={savedSessions}
-            achievements={achievements}
-            onSessionCompleted={handleSessionCompleted}
-            onPassportMinted={handlePassportUpdated}
-          />
+            <SplitScrollStory reducedMotion={motionBudget.reducedMotion} />
 
-          <RecruiterVerifierPortal
-            isAuthenticated={currentUser !== null}
-            studentName={activeStudentName}
-            studentRole={activeStudentRole}
-            fluencyTier={fluencyTier}
-            reducedMotion={motionBudget.reducedMotion}
-            joinedCircles={joinedCircles}
-            earnedBadges={earnedBadges}
-            externalPassport={verifiedPassport}
-            streakCount={streakCount}
-            streakPaused={streakPaused}
-            appreciationPoints={appreciationPoints}
-            passportDirty={passportDirty}
-            onPauseOnLoss={handlePauseOnLoss}
-            onBeforeMint={flushStudentMutations}
-            onPassportUpdated={handlePassportUpdated}
-            onPassportRevoked={handlePassportRevoked}
-          />
-        </div>
+            <OrbitalCircleGraph
+              activeAudience={audienceId}
+              motionBudget={motionBudget}
+              joinedCircles={joinedCircles}
+              onToggleJoinCircle={handleToggleJoinCircle}
+            />
+
+            <SpeakerBooth
+              isAuthenticated={currentUser !== null}
+              studentName={activeStudentName}
+              motionBudget={motionBudget}
+              savedSessions={savedSessions}
+              achievements={achievements}
+              onSessionCompleted={handleSessionCompleted}
+              onPassportMinted={handlePassportUpdated}
+            />
+
+            <RecruiterVerifierPortal
+              isAuthenticated={currentUser !== null}
+              studentName={activeStudentName}
+              studentRole={activeStudentRole}
+              fluencyTier={fluencyTier}
+              reducedMotion={motionBudget.reducedMotion}
+              joinedCircles={joinedCircles}
+              earnedBadges={earnedBadges}
+              externalPassport={verifiedPassport}
+              streakCount={streakCount}
+              streakPaused={streakPaused}
+              appreciationPoints={appreciationPoints}
+              passportDirty={passportDirty}
+              onPauseOnLoss={handlePauseOnLoss}
+              onBeforeMint={flushStudentMutations}
+              onPassportUpdated={handlePassportUpdated}
+              onPassportRevoked={handlePassportRevoked}
+            />
+          </div>
+        )}
       </main>
 
       <footer className="site-footer seasats-footer">
@@ -380,11 +563,22 @@ export function App(): ReactNode {
         </div>
       </footer>
 
-      {/* 3. Signature Seasats Bottom-Center Floating Pill Switcher Dock */}
+      {/* Signature Floating Bottom Pill Switcher Dock */}
       <FloatingDockSwitcher
         activeAudience={audienceId}
         onSelectAudience={setAudienceId}
         reducedMotion={motionBudget.reducedMotion}
+      />
+
+      {/* Clean Accessible Auth Modal triggered from top-right Sign In / Start Free */}
+      <AuthModal
+        isOpen={authModalOpen}
+        initialMode={authModalMode}
+        authBusy={authBusy}
+        authError={authError}
+        onClose={closeAuthModal}
+        onRegister={handleRegister}
+        onLogin={handleLogin}
       />
 
       <JudgeInspectorDrawer
