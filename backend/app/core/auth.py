@@ -172,7 +172,10 @@ async def create_and_attach_session(
 
 
 def _extract_origin_from_url(url_value: str) -> str | None:
-    parsed = urlsplit(url_value.strip())
+    try:
+        parsed = urlsplit(url_value.strip())
+    except ValueError:
+        return None
     if not parsed.scheme or not parsed.netloc:
         return None
     return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"

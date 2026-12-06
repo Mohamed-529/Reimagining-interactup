@@ -801,7 +801,7 @@ class MongoManager:
             }
 
         if self._db is not None:
-            if advance_streak:
+            if advance_streak and qualifies_for_passport:
                 update_spec: dict[str, Any] | list[dict[str, Any]] = [
                     {
                         "$set": {
@@ -839,7 +839,7 @@ class MongoManager:
                         }
                     },
                 ]
-            else:
+            elif qualifies_for_passport:
                 update_spec = {
                     "$set": {
                         "fluency_tier": confidence_tier,
@@ -848,6 +848,16 @@ class MongoManager:
                     "$inc": {
                         "completed_sessions": 1,
                         "appreciation_points": confidence_score,
+                    },
+                }
+            else:
+                # Unverified practice runs log completion without forging tier or points
+                update_spec = {
+                    "$set": {
+                        "updated_at": now,
+                    },
+                    "$inc": {
+                        "completed_sessions": 1,
                     },
                 }
 
@@ -870,14 +880,15 @@ class MongoManager:
             raise StudentNotFoundError(student_id)
         session_college_id = str(vault.get("college_id") or resolved_college_id)
         session_doc = _build_session_doc(session_college_id)
-        vault["fluency_tier"] = confidence_tier
         vault["completed_sessions"] = int(vault.get("completed_sessions", 0)) + 1
-        vault["appreciation_points"] = int(vault["appreciation_points"]) + confidence_score
-        if advance_streak:
-            next_streak = int(vault["streak_count"]) + 1
-            vault["streak_count"] = next_streak
-            vault["streak_paused"] = False
-            vault["rank_tier"] = compute_rank_tier(next_streak)
+        if qualifies_for_passport:
+            vault["fluency_tier"] = confidence_tier
+            vault["appreciation_points"] = int(vault["appreciation_points"]) + confidence_score
+            if advance_streak:
+                next_streak = int(vault["streak_count"]) + 1
+                vault["streak_count"] = next_streak
+                vault["streak_paused"] = False
+                vault["rank_tier"] = compute_rank_tier(next_streak)
         vault["updated_at"] = now
         self._memory_sessions.append(deepcopy(session_doc))
         return session_doc
@@ -1046,10 +1057,13 @@ class MongoManager:
         limit: int = 50,
         *,
         college_id: str | None = None,
+        evidence_status: str | None = None,
     ) -> list[dict[str, Any]]:
         """Return newest-first persisted speaker booth sessions for a student."""
         safe_limit = max(1, min(100, limit))
         query = self._student_filter(student_id, college_id)
+        if evidence_status is not None:
+            query["evidence_status"] = evidence_status
         if self._db is not None:
             cursor = (
                 self._db["speaker_sessions"].find(query, {"_id": 0}).sort("created_at", DESCENDING)

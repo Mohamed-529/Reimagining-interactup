@@ -16,10 +16,10 @@ import { useLenisSmoothScroll } from './hooks/useLenisSmoothScroll';
 import { useRoutePath } from './hooks/useRoutePath';
 import {
   ApiRequestError,
-  fetchCurrentUser,
   fetchMyAchievements,
   fetchMySpeakingSessions,
   fetchMyStudentState,
+  fetchSessionBootstrap,
   hasActiveCsrfCookie,
   loginUser,
   logoutUser,
@@ -59,9 +59,14 @@ export function App(): ReactNode {
   const [verifiedPassport, setVerifiedPassport] = useState<VerifiedPassportSnapshot | null>(null);
   const [passportDirty, setPassportDirty] = useState<boolean>(false);
   const mutationQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const sessionEpochRef = useRef<number>(0);
 
   const motionBudget = useBatteryAdaptiveMotion();
   useLenisSmoothScroll(motionBudget.shouldAnimate3D);
+
+  const clearAuthError = useCallback((): void => {
+    setAuthError(null);
+  }, []);
 
   const openAuthModal = useCallback((mode: AuthModalMode): void => {
     setAuthError(null);
@@ -108,38 +113,48 @@ export function App(): ReactNode {
     setAppreciationPoints(state.appreciation_points);
   };
 
-  const refreshStudentWorkspace = async (): Promise<void> => {
+  const refreshStudentWorkspace = async (expectedEpoch?: number): Promise<void> => {
+    const epoch = expectedEpoch ?? sessionEpochRef.current;
     const [state, sessionsResp, achievementsResp] = await Promise.all([
       fetchMyStudentState(),
       fetchMySpeakingSessions(10),
       fetchMyAchievements(),
     ]);
+    if (sessionEpochRef.current !== epoch) {
+      return;
+    }
     applyStudentState(state);
     setSavedSessions(sessionsResp.sessions);
     setAchievements(achievementsResp);
   };
 
-  // Hydrate an existing authenticated server-side session across page reloads
+  // Hydrate an existing authenticated server-side session across page reloads (same- & cross-origin)
   useEffect(() => {
     if (!hasActiveCsrfCookie()) {
       return;
     }
     const controller = new AbortController();
     const isAborted = (): boolean => controller.signal.aborted;
+    const hydrationEpoch = sessionEpochRef.current;
 
-    void fetchCurrentUser()
-      .then(async (user) => {
-        if (isAborted()) {
+    void fetchSessionBootstrap()
+      .then(async (bootstrap) => {
+        if (isAborted() || sessionEpochRef.current !== hydrationEpoch) {
           return;
         }
-        setCurrentUser(user);
-        if (user.role === 'student') {
+        if (!bootstrap.authenticated || bootstrap.user === null) {
+          setCurrentUser(null);
+          resetStudentState();
+          return;
+        }
+        setCurrentUser(bootstrap.user);
+        if (bootstrap.user.role === 'student') {
           const [studentState, sessionsResp, achievementsResp] = await Promise.all([
             fetchMyStudentState(),
             fetchMySpeakingSessions(10),
             fetchMyAchievements(),
           ]);
-          if (!isAborted()) {
+          if (!isAborted() && sessionEpochRef.current === hydrationEpoch) {
             applyStudentState(studentState);
             setSavedSessions(sessionsResp.sessions);
             setAchievements(achievementsResp);
@@ -147,7 +162,7 @@ export function App(): ReactNode {
         }
       })
       .catch(() => {
-        if (!isAborted()) {
+        if (!isAborted() && sessionEpochRef.current === hydrationEpoch) {
           setCurrentUser(null);
           resetStudentState();
         }
@@ -163,15 +178,21 @@ export function App(): ReactNode {
     setAuthError(null);
     try {
       const session = await registerStudent(payload);
+      sessionEpochRef.current += 1;
+      const nextEpoch = sessionEpochRef.current;
       setCurrentUser(session.user);
       setVerifiedPassport(null);
-      await refreshStudentWorkspace();
+      try {
+        await refreshStudentWorkspace(nextEpoch);
+      } catch {
+        // Account is created & authenticated; keep modal closed even if initial workspace refresh lags
+      }
       return true;
     } catch (error) {
       setAuthError(
         error instanceof ApiRequestError
           ? error.detail
-          : 'Unable to create account right now. Please try again.',
+          : 'Unable to reach authentication service. Please check your connection and try again.',
       );
       return false;
     } finally {
@@ -184,17 +205,23 @@ export function App(): ReactNode {
     setAuthError(null);
     try {
       const session = await loginUser(payload);
+      sessionEpochRef.current += 1;
+      const nextEpoch = sessionEpochRef.current;
       setCurrentUser(session.user);
       setVerifiedPassport(null);
       if (session.user.role === 'student') {
-        await refreshStudentWorkspace();
+        try {
+          await refreshStudentWorkspace(nextEpoch);
+        } catch {
+          // User is authenticated; allow modal to close cleanly
+        }
       }
       return true;
     } catch (error) {
       setAuthError(
         error instanceof ApiRequestError
           ? error.detail
-          : 'Invalid email or password.',
+          : 'Unable to reach authentication service. Please check your connection and try again.',
       );
       return false;
     } finally {
@@ -205,6 +232,7 @@ export function App(): ReactNode {
   const handleLogout = async (): Promise<void> => {
     setAuthBusy(true);
     setAuthError(null);
+    sessionEpochRef.current += 1;
     try {
       await logoutUser();
     } catch {
@@ -223,18 +251,37 @@ export function App(): ReactNode {
       setAuthModalOpen(true);
       return;
     }
-    const action = joinedCircles.includes(circleId) ? 'leave' : 'join';
+    const previousCircles = joinedCircles;
+    const action = previousCircles.includes(circleId) ? 'leave' : 'join';
+    const requestEpoch = sessionEpochRef.current;
+
     setJoinedCircles((current) =>
-      action === 'leave' ? current.filter((id) => id !== circleId) : [...current, circleId],
+      action === 'leave'
+        ? current.filter((id) => id !== circleId)
+        : Array.from(new Set([...current, circleId])),
     );
     setPassportDirty(true);
 
     enqueueMutation(async () => {
+      if (sessionEpochRef.current !== requestEpoch) {
+        return;
+      }
       try {
         const persisted = await updateMyCircle(circleId, action);
-        applyStudentState(persisted);
+        if (sessionEpochRef.current === requestEpoch) {
+          applyStudentState(persisted);
+        }
       } catch {
-        await refreshStudentWorkspace().catch(() => undefined);
+        if (sessionEpochRef.current !== requestEpoch) {
+          return;
+        }
+        try {
+          await refreshStudentWorkspace(requestEpoch);
+        } catch {
+          if (sessionEpochRef.current === requestEpoch) {
+            setJoinedCircles(previousCircles);
+          }
+        }
       }
     });
   };
@@ -243,22 +290,41 @@ export function App(): ReactNode {
     if (currentUser === null) {
       return;
     }
+    const previousPaused = streakPaused;
+    const requestEpoch = sessionEpochRef.current;
     setStreakPaused(true);
 
     enqueueMutation(async () => {
+      if (sessionEpochRef.current !== requestEpoch) {
+        return;
+      }
       try {
         const persisted = await pauseMyStreak();
-        applyStudentState(persisted);
+        if (sessionEpochRef.current === requestEpoch) {
+          applyStudentState(persisted);
+        }
       } catch {
-        await refreshStudentWorkspace().catch(() => undefined);
+        if (sessionEpochRef.current !== requestEpoch) {
+          return;
+        }
+        try {
+          await refreshStudentWorkspace(requestEpoch);
+        } catch {
+          if (sessionEpochRef.current === requestEpoch) {
+            setStreakPaused(previousPaused);
+          }
+        }
       }
     });
   };
 
-  const handleSessionCompleted = async (): Promise<void> => {
-    setPassportDirty(true);
+  const handleSessionCompleted = async (markPassportDirty = true): Promise<void> => {
+    const requestEpoch = sessionEpochRef.current;
+    if (markPassportDirty) {
+      setPassportDirty(true);
+    }
     try {
-      await refreshStudentWorkspace();
+      await refreshStudentWorkspace(requestEpoch);
     } catch {
       // Keep current metrics visible if refresh is interrupted
     }
@@ -293,6 +359,9 @@ export function App(): ReactNode {
 
   const activeStudentName = currentUser?.display_alias ?? 'Guest Builder';
   const activeStudentId = currentUser?.student_id ?? 'unauthenticated-preview';
+  const verifiedSessionCount = savedSessions.filter(
+    (session) => session.evidence_status === 'verified',
+  ).length;
   const activeStudentRole =
     currentUser !== null
       ? currentUser.college_id === 'col_independent' || currentUser.college_id === null
@@ -435,7 +504,7 @@ export function App(): ReactNode {
               currentUser={currentUser}
               streakCount={streakCount}
               streakPaused={streakPaused}
-              savedSessionCount={savedSessions.length}
+              savedSessionCount={verifiedSessionCount}
               onOpenAuthModal={openAuthModal}
               onOpenStudio={openStudio}
             />
@@ -452,7 +521,7 @@ export function App(): ReactNode {
             {/* 3. Clean Minimal Interactive Landing Previews (Zero embedded dashboard clutter) */}
             <LandingCadencePreview
               reducedMotion={motionBudget.reducedMotion}
-              savedSessionCount={savedSessions.length}
+              savedSessionCount={verifiedSessionCount}
               onOpenStudio={openStudio}
             />
 
@@ -536,6 +605,7 @@ export function App(): ReactNode {
 
             <RecruiterVerifierPortal
               isAuthenticated={currentUser !== null}
+              studentId={activeStudentId}
               studentName={activeStudentName}
               studentRole={activeStudentRole}
               fluencyTier={fluencyTier}
@@ -577,6 +647,7 @@ export function App(): ReactNode {
         authBusy={authBusy}
         authError={authError}
         onClose={closeAuthModal}
+        onClearError={clearAuthError}
         onRegister={handleRegister}
         onLogin={handleLogin}
       />

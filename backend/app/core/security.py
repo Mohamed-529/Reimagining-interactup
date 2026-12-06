@@ -171,6 +171,16 @@ class GrowthPassportAuthority:
         if not requested:
             raise PassportVerificationError("At least one public claim must be disclosed.")
 
+        # Reject presenting expired issuer credentials before deriving recruiter URLs
+        raw_jwt = full_sd_jwt.split("~", maxsplit=1)[0]
+        jwt_segments = raw_jwt.split(".")
+        if len(jwt_segments) != 3:
+            raise PassportVerificationError("Malformed issuer SD-JWT credential.")
+        raw_claims = decode_jwt_segment_unverified(jwt_segments[1])
+        exp_claim = raw_claims.get("exp")
+        if not isinstance(exp_claim, int) or exp_claim < int(time.time()):
+            raise PassportVerificationError("SD-JWT Growth Passport has expired.")
+
         claims_to_disclose: dict[str, bool] = {claim: True for claim in requested}
         try:
             holder = SDJWTHolder(full_sd_jwt, serialization_format="compact")
@@ -189,10 +199,15 @@ class GrowthPassportAuthority:
 
     def verify_presentation(self, presentation_token: str) -> dict[str, Any]:
         """Cryptographically verify an SD-JWT presentation and return verified claims + metadata."""
-        if "~" not in presentation_token:
+        if "~" not in presentation_token or not presentation_token.endswith("~"):
             raise PassportVerificationError("Invalid SD-JWT compact serialization format.")
 
-        raw_jwt = presentation_token.split("~", maxsplit=1)[0]
+        compact_parts = presentation_token.split("~")
+        # Require <issuer_jwt>~<disclosure_1>[~...]~ with empty trailing KB-JWT slot
+        if len(compact_parts) < 3 or any(not part for part in compact_parts[1:-1]):
+            raise PassportVerificationError("Invalid SD-JWT disclosure framing.")
+
+        raw_jwt = compact_parts[0]
         jwt_parts = raw_jwt.split(".")
         if len(jwt_parts) != 3:
             raise PassportVerificationError("Malformed JWT structure inside SD-JWT presentation.")
@@ -249,6 +264,11 @@ class GrowthPassportAuthority:
         for claim_name in ALLOWED_PUBLIC_DISCLOSABLE_CLAIMS:
             if claim_name in verified_payload:
                 disclosed_public[claim_name] = verified_payload[claim_name]
+
+        if not disclosed_public:
+            raise PassportVerificationError(
+                "SD-JWT Growth Passport must disclose at least one public claim."
+            )
 
         hidden_digest_count = max(0, total_sd_digests - len(disclosed_public))
         raw_college_id = verified_payload.get("college_id")

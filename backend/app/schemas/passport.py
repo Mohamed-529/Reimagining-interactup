@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 FluencyTier = Literal["Foundations", "Articulate", "Persuasive", "Keynote"]
 
@@ -102,6 +102,14 @@ class SpeakerBoothAnalyzeRequest(StrictBaseModel):
     transcript_chunk: str = Field(min_length=1, max_length=4000)
     elapsed_seconds: float = Field(gt=0.0, le=120.0)
 
+    @field_validator("transcript_chunk")
+    @classmethod
+    def validate_non_blank_chunk(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Transcript chunk must contain at least one non-whitespace character.")
+        return cleaned
+
 
 class SpeakerBoothAnalyzeResponse(StrictBaseModel):
     """Diagnostic metrics returned by the Speaker Booth analyzer."""
@@ -119,6 +127,22 @@ class SpeakerBoothStreamRequest(StrictBaseModel):
     topic: str = Field(min_length=3, max_length=240)
     transcript: str = Field(min_length=5, max_length=5000)
     duration_seconds: float = Field(gt=0.5, le=120.0)
+
+    @field_validator("topic")
+    @classmethod
+    def validate_non_blank_topic(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 3:
+            raise ValueError("Topic must be at least 3 non-whitespace characters.")
+        return cleaned
+
+    @field_validator("transcript")
+    @classmethod
+    def validate_non_blank_transcript(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 5:
+            raise ValueError("Transcript must be at least 5 non-whitespace characters.")
+        return cleaned
 
 
 class EvidenceCheckResponse(StrictBaseModel):

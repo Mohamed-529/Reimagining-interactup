@@ -222,14 +222,13 @@ async def _persist_verified_session_and_achievements(
 
     newly_earned_titles: list[str] = []
     if evaluation.qualifies_for_passport:
-        all_sessions = await mongo_manager.list_speaker_sessions(
+        verified_sessions = await mongo_manager.list_speaker_sessions(
             student_id=student_id,
             limit=100,
             college_id=college_id,
+            evidence_status="verified",
         )
-        verified_ids = [
-            str(s["session_id"]) for s in all_sessions if s.get("evidence_status") == "verified"
-        ]
+        verified_ids = [str(s["session_id"]) for s in verified_sessions]
         existing_achievements = await mongo_manager.list_student_achievements(
             student_id=student_id,
             college_id=college_id,
@@ -306,6 +305,12 @@ async def upload_and_analyze_audio_session(
 ) -> SpeakerSessionDetailResponse:
     """Ingest real recorded audio, verify headers/SHA-256, transcribe via STT & persist evidence."""
     student_id, college_id = _require_student_identity(current_user)
+    cleaned_topic = topic.strip()
+    if len(cleaned_topic) < 3:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Topic must be at least 3 non-whitespace characters.",
+        )
     vault = await mongo_manager.get_student_vault(student_id=student_id, college_id=college_id)
     if vault is None:
         raise StudentNotFoundError(student_id)
@@ -339,7 +344,7 @@ async def upload_and_analyze_audio_session(
     saved_session, newly_earned = await _persist_verified_session_and_achievements(
         student_id=student_id,
         college_id=college_id,
-        topic=topic.strip(),
+        topic=cleaned_topic,
         transcript=transcription.transcript,
         duration_seconds=duration_seconds,
         input_mode="audio_upload",
@@ -454,30 +459,58 @@ async def analyze_speech_stream(
                     EvidenceCheckResponse(**check)
                     for check in saved_session.get("evidence_checks", [])
                 ]
-
-            event = SpeakerBoothStreamEvent(
-                event_type=event_type,
-                chunk_index=idx,
-                total_chunks=total_chunks,
-                wpm=analysis.wpm,
-                filler_words=analysis.filler_words,
-                filler_count=analysis.filler_count,
-                clarity_score=analysis.clarity_score,
-                confidence_score=analysis.confidence_score,
-                confidence_tier=analysis.confidence_tier,
-                actionable_coach_tip=analysis.actionable_coach_tip,
-                latency_ms=latency_ms,
-                session_id=persisted_session_id,
-                pacing_score=analysis.pacing_score,
-                structure_score=analysis.structure_score,
-                vocabulary_diversity=analysis.vocabulary_diversity,
-                evidence_status=evidence_status,
-                qualifies_for_passport=qualifies_for_passport,
-                evidence_checks=evidence_checks,
-                feedback_strengths=analysis.feedback_strengths,
-                feedback_improvements=analysis.feedback_improvements,
-                newly_earned_achievements=newly_earned,
-            )
+                # Use the single canonical persisted analysis so SSE & DB never diverge
+                event = SpeakerBoothStreamEvent(
+                    event_type=event_type,
+                    chunk_index=idx,
+                    total_chunks=total_chunks,
+                    wpm=float(saved_session["wpm"]),
+                    filler_words=[str(w) for w in saved_session.get("filler_words", [])],
+                    filler_count=int(saved_session["filler_count"]),
+                    clarity_score=int(saved_session["clarity_score"]),
+                    confidence_score=int(saved_session["confidence_score"]),
+                    confidence_tier=saved_session["confidence_tier"],
+                    actionable_coach_tip=str(saved_session.get("actionable_coach_tip", "")),
+                    latency_ms=latency_ms,
+                    session_id=persisted_session_id,
+                    pacing_score=int(saved_session.get("pacing_score", 0)),
+                    structure_score=int(saved_session.get("structure_score", 0)),
+                    vocabulary_diversity=float(saved_session.get("vocabulary_diversity", 0.0)),
+                    evidence_status=evidence_status,
+                    qualifies_for_passport=qualifies_for_passport,
+                    evidence_checks=evidence_checks,
+                    feedback_strengths=[
+                        str(item) for item in saved_session.get("feedback_strengths", [])
+                    ],
+                    feedback_improvements=[
+                        str(item) for item in saved_session.get("feedback_improvements", [])
+                    ],
+                    newly_earned_achievements=newly_earned,
+                )
+            else:
+                event = SpeakerBoothStreamEvent(
+                    event_type=event_type,
+                    chunk_index=idx,
+                    total_chunks=total_chunks,
+                    wpm=analysis.wpm,
+                    filler_words=analysis.filler_words,
+                    filler_count=analysis.filler_count,
+                    clarity_score=analysis.clarity_score,
+                    confidence_score=analysis.confidence_score,
+                    confidence_tier=analysis.confidence_tier,
+                    actionable_coach_tip=analysis.actionable_coach_tip,
+                    latency_ms=latency_ms,
+                    session_id=persisted_session_id,
+                    pacing_score=analysis.pacing_score,
+                    structure_score=analysis.structure_score,
+                    vocabulary_diversity=analysis.vocabulary_diversity,
+                    evidence_status=evidence_status,
+                    qualifies_for_passport=qualifies_for_passport,
+                    evidence_checks=evidence_checks,
+                    feedback_strengths=analysis.feedback_strengths,
+                    feedback_improvements=analysis.feedback_improvements,
+                    newly_earned_achievements=newly_earned,
+                )
             yield _format_sse_frame(event)
             if not is_final:
                 await asyncio.sleep(0.012)

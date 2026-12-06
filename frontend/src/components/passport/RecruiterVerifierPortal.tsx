@@ -25,6 +25,7 @@ import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface RecruiterVerifierPortalProps {
   readonly isAuthenticated: boolean;
+  readonly studentId: string;
   readonly studentName: string;
   readonly studentRole: string;
   readonly fluencyTier: FluencyTier;
@@ -51,6 +52,7 @@ const LADDER_RUNGS: readonly { readonly days: number; readonly label: string }[]
 
 export function RecruiterVerifierPortal({
   isAuthenticated,
+  studentId,
   studentName,
   studentRole,
   fluencyTier,
@@ -68,6 +70,7 @@ export function RecruiterVerifierPortal({
   onPassportRevoked,
 }: RecruiterVerifierPortalProps): ReactNode {
   const [tokenInput, setTokenInput] = useState<string>('');
+  const [verifiedToken, setVerifiedToken] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<'none' | 'minting' | 'verifying' | 'revoking'>(
     'none',
   );
@@ -76,6 +79,10 @@ export function RecruiterVerifierPortal({
   const [streakNote, setStreakNote] = useState<string>(
     'Complete verified Speaking Studio runs to climb rungs, or trigger Pause-on-Loss to protect your progress.',
   );
+  const prevAuthRef = useRef<{ readonly isAuthenticated: boolean; readonly studentId: string }>({
+    isAuthenticated,
+    studentId,
+  });
 
   const cardRef = useRef<HTMLDivElement>(null);
   const pointerX = useMotionValue(0);
@@ -89,14 +96,34 @@ export function RecruiterVerifierPortal({
     damping: 24,
   });
 
-  // Sync recruiter display when a new passport arrives from Speaker Booth
+  // Sync recruiter display when a new passport arrives from Speaker Booth or mint button
   useEffect(() => {
     if (externalPassport !== null) {
-      setTokenInput(externalPassport.issued.public_presentation_token);
+      const token = externalPassport.issued.public_presentation_token;
+      setTokenInput(token);
+      setVerifiedToken(token);
       setRecruiterResult(externalPassport.verified);
       setVerifyError(null);
     }
   }, [externalPassport]);
+
+  // Clear local verifier state on logout or account switch so User A's token never leaks into User B
+  useEffect(() => {
+    const prev = prevAuthRef.current;
+    prevAuthRef.current = { isAuthenticated, studentId };
+    const signedOut = prev.isAuthenticated && !isAuthenticated;
+    const switchedAccount =
+      prev.isAuthenticated && isAuthenticated && prev.studentId !== studentId;
+    if (signedOut || switchedAccount) {
+      setTokenInput('');
+      setVerifiedToken(null);
+      setRecruiterResult(null);
+      setVerifyError(null);
+      setStreakNote(
+        'Complete verified Speaking Studio runs to climb rungs, or trigger Pause-on-Loss to protect your progress.',
+      );
+    }
+  }, [isAuthenticated, studentId]);
 
   // Support direct recruiter verification URL (?passport=<sd-jwt>)
   useEffect(() => {
@@ -106,13 +133,17 @@ export function RecruiterVerifierPortal({
     const params = new URLSearchParams(window.location.search);
     const sharedToken = params.get('passport');
     if (sharedToken !== null && sharedToken.trim().length >= 20) {
-      setTokenInput(sharedToken);
-      void verifyGrowthPassport(sharedToken)
+      const cleaned = sharedToken.trim();
+      setTokenInput(cleaned);
+      void verifyGrowthPassport(cleaned)
         .then((verified) => {
+          setVerifiedToken(cleaned);
           setRecruiterResult(verified);
           setVerifyError(null);
         })
         .catch(() => {
+          setVerifiedToken(null);
+          setRecruiterResult(null);
           setVerifyError(
             'Shared Growth Passport URL token failed verification, expired, or was revoked.',
           );
@@ -196,8 +227,11 @@ export function RecruiterVerifierPortal({
       }
       setTokenInput(tokenToVerify);
       const verified = await verifyGrowthPassport(tokenToVerify);
+      setVerifiedToken(tokenToVerify);
       setRecruiterResult(verified);
     } catch {
+      setVerifiedToken(null);
+      setRecruiterResult(null);
       setVerifyError(
         'Could not issue or verify the candidate credential right now. Please try again.',
       );
@@ -209,6 +243,8 @@ export function RecruiterVerifierPortal({
   const handleVerifyPastedToken = async (): Promise<void> => {
     const trimmed = tokenInput.trim();
     if (trimmed.length < 20) {
+      setVerifiedToken(null);
+      setRecruiterResult(null);
       setVerifyError('Paste a valid candidate Growth Passport token to verify.');
       return;
     }
@@ -216,13 +252,15 @@ export function RecruiterVerifierPortal({
     setVerifyError(null);
     try {
       const verified = await verifyGrowthPassport(trimmed);
+      setVerifiedToken(trimmed);
       setRecruiterResult(verified);
     } catch (error) {
+      setVerifiedToken(null);
       setRecruiterResult(null);
       const reason =
         error instanceof ApiRequestError
           ? `Verification failed (${String(error.status)}): ${error.detail}`
-          : 'Verification failed (401): this credential was modified, revoked, or expired.';
+          : 'Unable to reach verification service. Check your connection and retry.';
       setVerifyError(reason);
     } finally {
       setBusyAction('none');
@@ -230,14 +268,20 @@ export function RecruiterVerifierPortal({
   };
 
   const handleRevokeActivePassport = async (): Promise<void> => {
-    const activePassportId = externalPassport?.issued.passport_id ?? recruiterResult?.passport_id;
-    if (!isAuthenticated || activePassportId === undefined) {
+    const ownedPassportId = externalPassport?.issued.passport_id;
+    if (
+      !isAuthenticated ||
+      ownedPassportId === undefined ||
+      activeVerified === null ||
+      activeVerified.passport_id !== ownedPassportId
+    ) {
       return;
     }
     setBusyAction('revoking');
     setVerifyError(null);
     try {
-      await revokeGrowthPassport(activePassportId);
+      await revokeGrowthPassport(ownedPassportId);
+      setVerifiedToken(null);
       setRecruiterResult(null);
       onPassportRevoked();
       setVerifyError(
@@ -250,11 +294,18 @@ export function RecruiterVerifierPortal({
     }
   };
 
-  const verifiedClaims =
-    recruiterResult?.disclosed_claims ?? externalPassport?.verified.disclosed_claims;
-  const displayHolderName =
-    recruiterResult?.display_alias ??
-    (studentName.trim().length > 0 ? studentName.trim() : 'Guest Builder');
+  // Never fall back to externalPassport when a pasted/tampered token failed verification or was edited
+  const activeVerified: PassportVerifyResponse | null =
+    verifyError === null &&
+    recruiterResult !== null &&
+    verifiedToken !== null &&
+    tokenInput.trim() === verifiedToken
+      ? recruiterResult
+      : null;
+
+  const verifiedClaims = activeVerified?.disclosed_claims;
+  const ownHolderName = studentName.trim().length > 0 ? studentName.trim() : 'Guest Builder';
+  const verifiedHolderName = activeVerified?.display_alias ?? ownHolderName;
   const displayHolderRole = studentRole.trim() || 'Student Workspace';
   const displayFluency =
     verifiedClaims !== undefined && typeof verifiedClaims['fluency_tier'] === 'string'
@@ -271,8 +322,12 @@ export function RecruiterVerifierPortal({
   const rawBadges = verifiedClaims?.['circle_badges'];
   const displayBadges = Array.isArray(rawBadges) ? rawBadges : combinedLocalBadges;
 
-  const isVerified = recruiterResult !== null || externalPassport !== null;
-  const activeVerified = recruiterResult ?? externalPassport?.verified ?? null;
+  const isOwnPassportIssued = externalPassport !== null;
+  const canRevokeActive =
+    isAuthenticated &&
+    externalPassport !== null &&
+    activeVerified !== null &&
+    activeVerified.passport_id === externalPassport.issued.passport_id;
 
   return (
     <section
@@ -326,15 +381,15 @@ export function RecruiterVerifierPortal({
                 <div>
                   <span className="metric-label">Growth Passport</span>
                   <h3 className="passport-holder-name" data-testid="passport-holder-name">
-                    {displayHolderName}
+                    {ownHolderName}
                   </h3>
                   <p className="passport-holder-role" data-testid="passport-holder-role">
                     {displayHolderRole}
                   </p>
                 </div>
                 <span className="badge badge-verified" data-testid="passport-verified-badge">
-                  {isVerified
-                    ? externalPassport?.source === 'speaker-booth'
+                  {isOwnPassportIssued
+                    ? externalPassport.source === 'speaker-booth'
                       ? 'Verified · Speaking Badge'
                       : 'Verified Credential'
                     : 'Ready to Issue'}
@@ -473,7 +528,7 @@ export function RecruiterVerifierPortal({
               Verify Pasted Token
             </button>
 
-            {isAuthenticated && activeVerified !== null && (
+            {canRevokeActive && (
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -503,10 +558,14 @@ export function RecruiterVerifierPortal({
             >
               <div className="claim-card-header">
                 <h4 className="claim-sub-title">
-                  Shared with Recruiters &middot; {displayHolderName}
+                  Shared with Recruiters &middot; {verifiedHolderName}
                 </h4>
                 <span className="badge badge-verified" data-testid="recruiter-status-pill">
-                  {activeVerified !== null ? 'Verified Authentic' : 'Preview'}
+                  {activeVerified !== null
+                    ? 'Verified Authentic'
+                    : verifyError !== null
+                      ? 'Verification Failed'
+                      : 'Preview'}
                 </span>
               </div>
               <ul className="claim-list">
@@ -573,7 +632,7 @@ export function RecruiterVerifierPortal({
             <div className="token-box" data-testid="verified-sd-jwt-output">
               <div className="verified-proof-summary">
                 <strong>Verified Credential</strong> &middot; Issued for{' '}
-                <strong>{displayHolderName}</strong> &middot;{' '}
+                <strong>{verifiedHolderName}</strong> &middot;{' '}
                 {String(activeVerified.hidden_digest_count)} private vault items cryptographically
                 sealed
               </div>

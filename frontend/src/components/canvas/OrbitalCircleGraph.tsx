@@ -389,12 +389,17 @@ export function OrbitalCircleGraph({
         <button
           type="button"
           className="btn btn-secondary"
-          aria-pressed={prefer2DView}
+          aria-pressed={show2D}
+          disabled={!hasWebGL}
           onClick={() => {
             setPrefer2DView((current) => !current);
           }}
         >
-          {show2D ? 'Return to 3D Stage' : 'Switch to 2D Accessible Map'}
+          {!hasWebGL
+            ? '2D Map Active (WebGL Unavailable)'
+            : show2D
+              ? 'Return to 3D Stage'
+              : 'Switch to 2D Accessible Map'}
         </button>
       </div>
 

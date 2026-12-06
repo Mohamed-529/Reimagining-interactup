@@ -1,4 +1,5 @@
-import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { trapDialogFocus } from '../../lib/focusTrap';
 import type { AuthLoginRequest, AuthRegisterRequest } from '../../types/passport';
 
 export type AuthModalMode = 'register' | 'login';
@@ -9,6 +10,7 @@ interface AuthModalProps {
   readonly authBusy: boolean;
   readonly authError: string | null;
   readonly onClose: () => void;
+  readonly onClearError: () => void;
   readonly onRegister: (payload: AuthRegisterRequest) => Promise<boolean>;
   readonly onLogin: (payload: AuthLoginRequest) => Promise<boolean>;
 }
@@ -19,6 +21,7 @@ export function AuthModal({
   authBusy,
   authError,
   onClose,
+  onClearError,
   onRegister,
   onLogin,
 }: AuthModalProps): ReactNode {
@@ -26,18 +29,41 @@ export function AuthModal({
   const [displayAlias, setDisplayAlias] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
+  const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
 
+  const handleSafeClose = useCallback((): void => {
+    if (authBusy) {
+      return;
+    }
+    setPassword('');
+    onClearError();
+    onClose();
+  }, [authBusy, onClearError, onClose]);
+
+  const handleSwitchMode = (nextMode: AuthModalMode): void => {
+    if (authBusy || nextMode === authMode) {
+      return;
+    }
+    setAuthMode(nextMode);
+    setPassword('');
+    onClearError();
+  };
+
   useEffect(() => {
     setAuthMode(initialMode);
+    if (!isOpen) {
+      setPassword('');
+    }
   }, [initialMode, isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
       return;
     }
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const focusTimer = window.setTimeout(() => {
       if (firstInputRef.current !== null) {
         firstInputRef.current.focus();
@@ -49,8 +75,10 @@ export function AuthModal({
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        handleSafeClose();
+        return;
       }
+      trapDialogFocus(dialogRef.current, event);
     };
     window.addEventListener('keydown', handleKeyDown);
 
@@ -59,7 +87,7 @@ export function AuthModal({
       window.removeEventListener('keydown', handleKeyDown);
       previousFocus?.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, handleSafeClose]);
 
   if (!isOpen) {
     return null;
@@ -98,11 +126,12 @@ export function AuthModal({
       data-testid="auth-modal-backdrop"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
-          onClose();
+          handleSafeClose();
         }
       }}
     >
       <div
+        ref={dialogRef}
         className="auth-modal-dialog"
         role="dialog"
         aria-modal="true"
@@ -124,7 +153,8 @@ export function AuthModal({
             className="auth-modal-close"
             aria-label="Close authentication modal"
             data-testid="auth-modal-close"
-            onClick={onClose}
+            disabled={authBusy}
+            onClick={handleSafeClose}
           >
             &times;
           </button>
@@ -136,8 +166,9 @@ export function AuthModal({
             className={`auth-mode-btn${authMode === 'register' ? ' auth-mode-btn-active' : ''}`}
             data-testid="auth-mode-register"
             aria-pressed={authMode === 'register'}
+            disabled={authBusy}
             onClick={() => {
-              setAuthMode('register');
+              handleSwitchMode('register');
             }}
           >
             Create Account
@@ -147,8 +178,9 @@ export function AuthModal({
             className={`auth-mode-btn${authMode === 'login' ? ' auth-mode-btn-active' : ''}`}
             data-testid="auth-mode-login"
             aria-pressed={authMode === 'login'}
+            disabled={authBusy}
             onClick={() => {
-              setAuthMode('login');
+              handleSwitchMode('login');
             }}
           >
             Sign In
@@ -189,7 +221,7 @@ export function AuthModal({
               Email
             </label>
             <input
-              ref={authMode === 'login' ? firstInputRef : undefined}
+              ref={authMode === 'login' ? firstInputRef : null}
               id="auth-email-input"
               type="email"
               className="identity-input"
@@ -241,7 +273,7 @@ export function AuthModal({
               type="button"
               className="btn btn-secondary"
               disabled={authBusy}
-              onClick={onClose}
+              onClick={handleSafeClose}
             >
               Cancel
             </button>
