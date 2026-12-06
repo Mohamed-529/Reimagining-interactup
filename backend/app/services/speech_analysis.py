@@ -13,9 +13,9 @@ FILLER_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("like", re.compile(r"\blike\b", re.IGNORECASE)),
     ("basically", re.compile(r"\bbasically\b", re.IGNORECASE)),
     ("actually", re.compile(r"\bactually\b", re.IGNORECASE)),
-    ("you know", re.compile(r"\byou know\b", re.IGNORECASE)),
-    ("sort of", re.compile(r"\bsort of\b", re.IGNORECASE)),
-    ("kind of", re.compile(r"\bkind of\b", re.IGNORECASE)),
+    ("you know", re.compile(r"\byou\s+know\b", re.IGNORECASE)),
+    ("sort of", re.compile(r"\bsort\s+of\b", re.IGNORECASE)),
+    ("kind of", re.compile(r"\bkind\s+of\b", re.IGNORECASE)),
     ("literally", re.compile(r"\bliterally\b", re.IGNORECASE)),
 )
 
@@ -107,7 +107,7 @@ def classify_fluency_tier(wpm: float, filler_ratio: float) -> FluencyTier:
         return "Keynote"
     if 105.0 <= wpm <= 185.0 and filler_ratio <= 0.06:
         return "Persuasive"
-    if wpm >= 80.0 and filler_ratio <= 0.12:
+    if 80.0 <= wpm <= 200.0 and filler_ratio <= 0.12:
         return "Articulate"
     return "Foundations"
 
@@ -195,7 +195,9 @@ def analyze_speech(transcript: str, elapsed_seconds: float) -> SpeechAnalysisRes
     )
 
     pace_penalty = 0 if 115.0 <= wpm <= 170.0 else min(30, int(abs(wpm - 142.0) * 0.35))
-    confidence_score = max(15, min(100, 100 - pace_penalty - min(42, filler_count * 7)))
+    confidence_score = (
+        max(15, min(100, 100 - pace_penalty - min(42, filler_count * 7))) if word_count > 0 else 0
+    )
     tier = classify_fluency_tier(wpm=wpm, filler_ratio=filler_ratio)
 
     # Prioritized coaching guidance grounded strictly in observed metrics

@@ -4,7 +4,8 @@ export type AppRoute = 'landing' | 'studio';
 
 function resolveRoute(pathname: string): AppRoute {
   const normalized = pathname.replace(/\/+$/, '') || '/';
-  return normalized === '/studio' ? 'studio' : 'landing';
+  // Both `/studio` and shareable recruiter links `/verify?passport=<sd-jwt>` mount the workspace/verifier
+  return normalized === '/studio' || normalized === '/verify' ? 'studio' : 'landing';
 }
 
 export interface RouteController {
@@ -14,7 +15,7 @@ export interface RouteController {
 
 /**
  * Lightweight History-API router separating the cinematic landing showcase (`/`)
- * from the full interactive Practice & Verification workspace (`/studio`).
+ * from the full interactive Practice & Verification workspace (`/studio`, `/verify`).
  */
 export function useRoutePath(): RouteController {
   const [route, setRoute] = useState<AppRoute>(() =>
@@ -31,14 +32,35 @@ export function useRoutePath(): RouteController {
     };
   }, []);
 
+  // When a recruiter lands directly on `/verify?passport=...`, scroll smoothly to the verifier section
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const normalized = window.location.pathname.replace(/\/+$/, '') || '/';
+    if (normalized === '/verify') {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          document
+            .getElementById('recruiter-portal-section')
+            ?.scrollIntoView({ behavior: 'auto', block: 'start' });
+        });
+      });
+    }
+  }, []);
+
   const navigateTo = useCallback((target: AppRoute, hash?: string): void => {
     const basePath = target === 'studio' ? '/studio' : '/';
     const cleanHash =
       hash !== undefined && hash.length > 0 ? (hash.startsWith('#') ? hash : `#${hash}`) : '';
-    const nextUrl = `${basePath}${cleanHash}`;
+    const preservedSearch =
+      target === 'studio' && typeof window !== 'undefined' && window.location.search.includes('passport=')
+        ? window.location.search
+        : '';
+    const nextUrl = `${basePath}${preservedSearch}${cleanHash}`;
 
     if (typeof window !== 'undefined') {
-      const currentFull = `${window.location.pathname}${window.location.hash}`;
+      const currentFull = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (currentFull !== nextUrl) {
         window.history.pushState(null, '', nextUrl);
       }

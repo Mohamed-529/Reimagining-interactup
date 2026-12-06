@@ -35,6 +35,12 @@ export interface AuthSessionResponse {
   readonly expires_at: string;
 }
 
+export interface AuthSessionBootstrapResponse {
+  readonly authenticated: boolean;
+  readonly user: AuthUserResponse | null;
+  readonly csrf_token: string | null;
+}
+
 export interface AuthLogoutResponse {
   readonly logged_out: true;
 }

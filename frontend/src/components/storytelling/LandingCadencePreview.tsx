@@ -25,8 +25,11 @@ export function LandingCadencePreview({
 
   const timerRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const mountedRef = useRef<boolean>(true);
+  const checkGenRef = useRef<number>(0);
 
   const stopPreview = (markDone: boolean): void => {
+    checkGenRef.current += 1;
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
@@ -47,7 +50,10 @@ export function LandingCadencePreview({
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      checkGenRef.current += 1;
       if (timerRef.current !== null) {
         window.clearInterval(timerRef.current);
       }
@@ -68,12 +74,14 @@ export function LandingCadencePreview({
       return;
     }
 
+    const activeGen = checkGenRef.current + 1;
+    checkGenRef.current = activeGen;
     setIsChecking(true);
     setPreviewPhase('active');
     setSecondsLeft(10);
     setSourceNote('Listening — maintain a steady 120–165 WPM conversational pace');
 
-    // Attempt lightweight live mic check if browser allows, gracefully keeping visual telemetry active
+    // Attempt lightweight live mic check if browser allows, stopping leaked tracks if cancelled/unmounted
     if (
       typeof navigator !== 'undefined' &&
       'mediaDevices' in navigator &&
@@ -82,10 +90,19 @@ export function LandingCadencePreview({
       void navigator.mediaDevices
         .getUserMedia({ audio: true })
         .then((stream) => {
+          if (!mountedRef.current || checkGenRef.current !== activeGen) {
+            for (const track of stream.getTracks()) {
+              track.stop();
+            }
+            return;
+          }
           streamRef.current = stream;
           setSourceNote('Live microphone active — steady cadence window locked');
         })
         .catch(() => {
+          if (!mountedRef.current || checkGenRef.current !== activeGen) {
+            return;
+          }
           setSourceNote('Guided cadence preview active — full mic & audio upload in Studio');
         });
     }

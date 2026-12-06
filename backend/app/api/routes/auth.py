@@ -12,6 +12,7 @@ from app.core.auth import (
     create_and_attach_session,
     get_current_user,
     hash_password,
+    hash_session_token,
     password_needs_rehash,
     verify_csrf,
     verify_dummy_password,
@@ -28,6 +29,7 @@ from app.schemas.auth import (
     AuthLoginRequest,
     AuthLogoutResponse,
     AuthRegisterRequest,
+    AuthSessionBootstrapResponse,
     AuthSessionResponse,
     AuthUserResponse,
 )
@@ -161,6 +163,37 @@ async def login_user(
         user=_to_user_response(user_doc),
         csrf_token=csrf_token,
         expires_at=expires_at,
+    )
+
+
+@router.get("/session", response_model=AuthSessionBootstrapResponse)
+async def get_session_bootstrap(request: Request) -> AuthSessionBootstrapResponse:
+    """Safely hydrate an active session & matching CSRF token on reload without 401 noise."""
+    settings = _resolve_settings(request)
+    try:
+        current_user = await get_current_user(request)
+    except HTTPException:
+        return AuthSessionBootstrapResponse(authenticated=False)
+
+    cookie_csrf = request.cookies.get(settings.csrf_cookie_name)
+    valid_csrf: str | None = None
+    if cookie_csrf:
+        computed = hash_session_token(cookie_csrf, settings)
+        if secrets.compare_digest(computed, current_user.csrf_token_hash):
+            valid_csrf = cookie_csrf
+
+    return AuthSessionBootstrapResponse(
+        authenticated=True,
+        user=AuthUserResponse(
+            user_id=current_user.user_id,
+            email=current_user.email,
+            display_alias=current_user.display_alias,
+            role=current_user.role,
+            college_id=current_user.college_id,
+            student_id=current_user.student_id,
+            created_at=current_user.created_at,
+        ),
+        csrf_token=valid_csrf,
     )
 
 

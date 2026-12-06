@@ -111,6 +111,8 @@ export function SseTelemetryChart({ events, reducedMotion }: SseTelemetryChartPr
               name="WPM"
               stroke="#f59e0b"
               strokeWidth={2}
+              dot={{ r: data.length === 1 ? 5 : 3, fill: '#f59e0b', strokeWidth: 0 }}
+              activeDot={{ r: 5, fill: '#fbbf24' }}
               fill="url(#wpmAreaGrad)"
               isAnimationActive={!reducedMotion}
               animationDuration={260}
@@ -121,6 +123,8 @@ export function SseTelemetryChart({ events, reducedMotion }: SseTelemetryChartPr
               name="Clarity %"
               stroke="#34d399"
               strokeWidth={2}
+              dot={{ r: data.length === 1 ? 5 : 3, fill: '#34d399', strokeWidth: 0 }}
+              activeDot={{ r: 5, fill: '#6ee7b7' }}
               fill="url(#clarityAreaGrad)"
               isAnimationActive={!reducedMotion}
               animationDuration={260}

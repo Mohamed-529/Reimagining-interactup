@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { INTERACTUP_CIRCLES } from '../../data/circles';
 import type { MotionBudgetState } from '../../hooks/useBatteryAdaptiveMotion';
 import { fetchHealth } from '../../lib/api';
+import { trapDialogFocus } from '../../lib/focusTrap';
 import type {
   CircleId,
   HealthResponse,
@@ -51,6 +52,7 @@ export function JudgeInspectorDrawer({
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
 
   // Measure real FPS ONLY while drawer is open and motion is active (respecting 30% Motion Rule)
   useEffect(() => {
@@ -112,7 +114,9 @@ export function JudgeInspectorDrawer({
         event.preventDefault();
         setIsOpen(false);
         triggerRef.current?.focus();
+        return;
       }
+      trapDialogFocus(drawerRef.current, event);
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -207,6 +211,7 @@ export function JudgeInspectorDrawer({
             />
 
             <motion.aside
+              ref={drawerRef}
               id="judge-inspector-drawer"
               role="dialog"
               aria-modal="true"

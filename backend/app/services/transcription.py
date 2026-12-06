@@ -67,27 +67,27 @@ def _normalize_mime_type(raw_mime: str | None) -> str:
     return raw_mime.split(";", maxsplit=1)[0].strip().lower()
 
 
-def _has_valid_audio_magic_bytes(data: bytes) -> bool:
-    """Inspect container header signatures to block non-audio executables/HTML spoofing."""
-    if len(data) < 4:
-        return False
-    # WAV: RIFF....WAVE
-    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WAVE":
-        return True
-    # WebM / Matroska EBML header
-    if data[:4] == b"\x1a\x45\xdf\xa3":
-        return True
-    # Ogg / Opus
-    if data[:4] == b"OggS":
-        return True
-    # MP3 with ID3 tag or MPEG sync frame
-    if data[:3] == b"ID3" or (data[0] == 0xFF and (data[1] & 0xE0) == 0xE0):
-        return True
-    # MP4 / M4A ISO Base Media ('ftyp' at byte offset 4)
-    if len(data) >= 12 and data[4:8] == b"ftyp":
-        return True
-    # FLAC
-    return data[:4] == b"fLaC"
+def _matches_declared_audio_container(normalized_mime: str, data: bytes) -> bool:
+    """Bind declared MIME strictly to format-specific container magic bytes and header size."""
+    if normalized_mime in {"audio/wav", "audio/x-wav", "audio/wave"}:
+        return (
+            len(data) >= 44
+            and data[:4] == b"RIFF"
+            and data[8:12] == b"WAVE"
+            and b"fmt " in data[:64]
+            and b"data" in data[:128]
+        )
+    if normalized_mime in {"audio/webm", "video/webm"}:
+        return len(data) >= 32 and data[:4] == b"\x1a\x45\xdf\xa3"
+    if normalized_mime == "audio/ogg":
+        return len(data) >= 27 and data[:4] == b"OggS"
+    if normalized_mime in {"audio/mpeg", "audio/mp3"}:
+        return len(data) >= 32 and (
+            data[:3] == b"ID3" or (data[0] == 0xFF and (data[1] & 0xE0) == 0xE0)
+        )
+    if normalized_mime in {"audio/mp4", "audio/m4a", "audio/x-m4a"}:
+        return len(data) >= 24 and data[4:8] == b"ftyp"
+    return False
 
 
 def validate_audio_upload(
@@ -114,7 +114,7 @@ def validate_audio_upload(
             status_code=415,
         )
 
-    if not _has_valid_audio_magic_bytes(raw_bytes):
+    if not _matches_declared_audio_container(normalized_mime, raw_bytes):
         raise AudioValidationError(
             "Audio file content failed container header verification.",
             status_code=415,
@@ -139,25 +139,36 @@ class SpeechTranscriptionService:
         settings: Settings,
     ) -> str:
         api_key = settings.openai_api_key.get_secret_value().strip()
-        async with httpx.AsyncClient(timeout=settings.stt_timeout_seconds) as client:
-            resp = await client.post(
-                "https://api.openai.com/v1/audio/transcriptions",
-                headers={"Authorization": f"Bearer {api_key}"},
-                data={"model": settings.openai_stt_model},
-                files={
-                    "file": (
-                        artifact.filename,
-                        artifact.raw_bytes,
-                        artifact.content_type,
-                    )
-                },
-            )
+        try:
+            async with httpx.AsyncClient(timeout=settings.stt_timeout_seconds) as client:
+                resp = await client.post(
+                    "https://api.openai.com/v1/audio/transcriptions",
+                    headers={"Authorization": f"Bearer {api_key}"},
+                    data={"model": settings.openai_stt_model},
+                    files={
+                        "file": (
+                            artifact.filename,
+                            artifact.raw_bytes,
+                            artifact.content_type,
+                        )
+                    },
+                )
+        except httpx.HTTPError as exc:
+            raise TranscriptionUnavailableError(
+                "OpenAI transcription provider is temporarily unreachable."
+            ) from exc
         if resp.status_code >= 400:
             raise TranscriptionUnavailableError(
                 f"OpenAI transcription provider returned HTTP {resp.status_code}."
             )
-        payload = resp.json()
-        transcript = str(payload.get("text", "")).strip()
+        try:
+            payload = resp.json()
+        except ValueError as exc:
+            raise TranscriptionUnavailableError(
+                "OpenAI transcription provider returned invalid JSON."
+            ) from exc
+        raw_text = payload.get("text") if isinstance(payload, dict) else None
+        transcript = raw_text.strip() if isinstance(raw_text, str) else ""
         if not transcript:
             raise AudioValidationError(
                 "No intelligible speech was detected in the uploaded audio clip.",
@@ -171,27 +182,47 @@ class SpeechTranscriptionService:
         settings: Settings,
     ) -> str:
         api_key = settings.deepgram_api_key.get_secret_value().strip()
-        async with httpx.AsyncClient(timeout=settings.stt_timeout_seconds) as client:
-            resp = await client.post(
-                "https://api.deepgram.com/v1/listen",
-                params={
-                    "model": settings.deepgram_stt_model,
-                    "smart_format": "true",
-                    "filler_words": "true",
-                },
-                headers={
-                    "Authorization": f"Token {api_key}",
-                    "Content-Type": artifact.content_type,
-                },
-                content=artifact.raw_bytes,
-            )
+        try:
+            async with httpx.AsyncClient(timeout=settings.stt_timeout_seconds) as client:
+                resp = await client.post(
+                    "https://api.deepgram.com/v1/listen",
+                    params={
+                        "model": settings.deepgram_stt_model,
+                        "smart_format": "true",
+                        "filler_words": "true",
+                    },
+                    headers={
+                        "Authorization": f"Token {api_key}",
+                        "Content-Type": artifact.content_type,
+                    },
+                    content=artifact.raw_bytes,
+                )
+        except httpx.HTTPError as exc:
+            raise TranscriptionUnavailableError(
+                "Deepgram transcription provider is temporarily unreachable."
+            ) from exc
         if resp.status_code >= 400:
             raise TranscriptionUnavailableError(
                 f"Deepgram transcription provider returned HTTP {resp.status_code}."
             )
-        payload = resp.json()
-        alternatives = payload.get("results", {}).get("channels", [{}])[0].get("alternatives", [{}])
-        transcript = str(alternatives[0].get("transcript", "")).strip() if alternatives else ""
+        try:
+            payload = resp.json()
+        except ValueError as exc:
+            raise TranscriptionUnavailableError(
+                "Deepgram transcription provider returned invalid JSON."
+            ) from exc
+        transcript = ""
+        if isinstance(payload, dict):
+            results = payload.get("results")
+            channels = results.get("channels") if isinstance(results, dict) else None
+            first_channel = channels[0] if isinstance(channels, list) and channels else None
+            alternatives = (
+                first_channel.get("alternatives") if isinstance(first_channel, dict) else None
+            )
+            first_alt = alternatives[0] if isinstance(alternatives, list) and alternatives else None
+            raw_transcript = first_alt.get("transcript") if isinstance(first_alt, dict) else None
+            if isinstance(raw_transcript, str):
+                transcript = raw_transcript.strip()
         if not transcript:
             raise AudioValidationError(
                 "No intelligible speech was detected in the uploaded audio clip.",

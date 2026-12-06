@@ -2,6 +2,7 @@ import type {
   AuthLoginRequest,
   AuthLogoutResponse,
   AuthRegisterRequest,
+  AuthSessionBootstrapResponse,
   AuthSessionResponse,
   AuthUserResponse,
   CircleId,
@@ -21,8 +22,35 @@ import type {
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
 const CSRF_COOKIE_NAME = 'interactup_csrf';
+const SESSION_HINT_KEY = 'interactup_session_hint';
 
 let inMemoryCsrfToken: string | null = null;
+
+function setSessionHint(active: boolean): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    if (active) {
+      window.sessionStorage.setItem(SESSION_HINT_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(SESSION_HINT_KEY);
+    }
+  } catch {
+    // Ignore storage unavailability in private browsing
+  }
+}
+
+function hasSessionHint(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  try {
+    return window.sessionStorage.getItem(SESSION_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function readCookieValue(name: string): string | null {
   if (typeof document === 'undefined' || document.cookie.length === 0) {
@@ -39,7 +67,12 @@ function readCookieValue(name: string): string | null {
 }
 
 export function hasActiveCsrfCookie(): boolean {
-  return inMemoryCsrfToken !== null || readCookieValue(CSRF_COOKIE_NAME) !== null;
+  return (
+    inMemoryCsrfToken !== null ||
+    readCookieValue(CSRF_COOKIE_NAME) !== null ||
+    hasSessionHint() ||
+    API_BASE_URL.length > 0
+  );
 }
 
 function resolveCsrfToken(): string | null {
@@ -48,6 +81,7 @@ function resolveCsrfToken(): string | null {
 
 export function clearCsrfTokenCache(): void {
   inMemoryCsrfToken = null;
+  setSessionHint(false);
 }
 
 export class ApiRequestError extends Error {
@@ -64,7 +98,7 @@ export class ApiRequestError extends Error {
 
 async function parseErrorDetail(response: Response, path: string): Promise<string> {
   try {
-    const body = (await response.json()) as { detail?: unknown };
+    const body = (await response.json()) as { detail?: unknown; error?: unknown };
     if (typeof body.detail === 'string' && body.detail.trim().length > 0) {
       return body.detail;
     }
@@ -73,6 +107,9 @@ async function parseErrorDetail(response: Response, path: string): Promise<strin
       if (typeof first.msg === 'string') {
         return first.msg;
       }
+    }
+    if (typeof body.error === 'string' && body.error.trim().length > 0) {
+      return body.error;
     }
   } catch {
     // Fall back to generic status detail
@@ -120,6 +157,7 @@ export async function registerStudent(payload: AuthRegisterRequest): Promise<Aut
     body: JSON.stringify(payload),
   });
   inMemoryCsrfToken = session.csrf_token;
+  setSessionHint(true);
   return session;
 }
 
@@ -129,7 +167,23 @@ export async function loginUser(payload: AuthLoginRequest): Promise<AuthSessionR
     body: JSON.stringify(payload),
   });
   inMemoryCsrfToken = session.csrf_token;
+  setSessionHint(true);
   return session;
+}
+
+export async function fetchSessionBootstrap(): Promise<AuthSessionBootstrapResponse> {
+  const bootstrap = await requestJson<AuthSessionBootstrapResponse>('/api/v1/auth/session', {
+    method: 'GET',
+  });
+  if (bootstrap.authenticated) {
+    if (bootstrap.csrf_token !== null) {
+      inMemoryCsrfToken = bootstrap.csrf_token;
+    }
+    setSessionHint(true);
+  } else {
+    clearCsrfTokenCache();
+  }
+  return bootstrap;
 }
 
 export function fetchCurrentUser(): Promise<AuthUserResponse> {
@@ -351,8 +405,8 @@ export async function streamSpeakerDiagnostics(
     }
   }
 
-  if (lastEvent === null) {
-    throw new Error('SSE diagnostic stream completed without emitting events.');
+  if (lastEvent === null || lastEvent.event_type !== 'final_summary') {
+    throw new Error('SSE diagnostic stream ended before final_summary was received.');
   }
   return lastEvent;
 }

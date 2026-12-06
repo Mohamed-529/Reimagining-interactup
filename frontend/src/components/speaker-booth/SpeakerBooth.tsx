@@ -52,7 +52,7 @@ interface SpeakerBoothProps {
   readonly motionBudget: MotionBudgetState;
   readonly savedSessions: readonly SpeakerSessionDetailResponse[];
   readonly achievements: StudentAchievementsResponse | null;
-  readonly onSessionCompleted: () => Promise<void>;
+  readonly onSessionCompleted: (markPassportDirty?: boolean) => Promise<void>;
   readonly onPassportMinted: (snapshot: VerifiedPassportSnapshot) => void;
 }
 
@@ -77,6 +77,51 @@ function selectSupportedAudioMime(): string | undefined {
     'audio/mp4',
   ];
   return candidates.find((mime) => MediaRecorder.isTypeSupported(mime));
+}
+
+function resolveRecordingFilename(mimeType: string): string {
+  const normalized = mimeType.toLowerCase();
+  if (normalized.includes('mp4') || normalized.includes('m4a')) {
+    return 'live-recording.mp4';
+  }
+  if (normalized.includes('ogg')) {
+    return 'live-recording.ogg';
+  }
+  if (normalized.includes('wav')) {
+    return 'live-recording.wav';
+  }
+  return 'live-recording.webm';
+}
+
+async function resolveUploadedAudioDuration(file: File): Promise<number> {
+  if (typeof window === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return 18.0;
+  }
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const duration = await new Promise<number | null>((resolve) => {
+      const audio = new Audio();
+      const timeout = window.setTimeout(() => {
+        resolve(null);
+      }, 900);
+      audio.preload = 'metadata';
+      audio.onloadedmetadata = () => {
+        window.clearTimeout(timeout);
+        resolve(Number.isFinite(audio.duration) && audio.duration > 0.5 ? audio.duration : null);
+      };
+      audio.onerror = () => {
+        window.clearTimeout(timeout);
+        resolve(null);
+      };
+      audio.src = objectUrl;
+    });
+    if (duration !== null && duration >= 5.0) {
+      return Math.min(120.0, Number(duration.toFixed(1)));
+    }
+    return 18.0;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 export function SpeakerBooth({
@@ -122,8 +167,21 @@ export function SpeakerBooth({
   const rafIdRef = useRef<number>(0);
   const timerIdRef = useRef<number | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef<boolean>(true);
+  const captureGenRef = useRef<number>(0);
+  const transcriptRef = useRef<string>(transcript);
+  const elapsedSecondsRef = useRef<number>(elapsedSeconds);
+  const finalizeMicRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
   const currentTopic = SPEAKER_BOOTH_TOPICS[topicIndex] ?? SPEAKER_BOOTH_TOPICS[0];
+
+  useEffect(() => {
+    transcriptRef.current = transcript;
+  }, [transcript]);
+
+  useEffect(() => {
+    elapsedSecondsRef.current = elapsedSeconds;
+  }, [elapsedSeconds]);
 
   const drawWaveformBars = (bars: readonly number[], activeColor: string): void => {
     const canvas = canvasRef.current;
@@ -216,6 +274,7 @@ export function SpeakerBooth({
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     const baseline = Array.from({ length: 28 }, (_, idx) => {
       const norm = idx / 27;
       return 0.14 + Math.sin(norm * Math.PI) * 0.18;
@@ -223,6 +282,8 @@ export function SpeakerBooth({
     drawWaveformBars(baseline, '#38bdf8');
 
     return () => {
+      mountedRef.current = false;
+      captureGenRef.current += 1;
       void stopAudioCapture();
       abortControllerRef.current?.abort();
     };
@@ -230,6 +291,17 @@ export function SpeakerBooth({
 
   useEffect(() => {
     if (!isAuthenticated) {
+      captureGenRef.current += 1;
+      void stopAudioCapture();
+      abortControllerRef.current?.abort();
+      setTranscript('');
+      setElapsedSeconds(0);
+      setStreamEvents([]);
+      setLatestMetrics(null);
+      setStatus('idle');
+      setStatusNote(
+        'Sign in above, pick a speaking scenario, record live audio, upload an audio clip, or run a guided rehearsal.',
+      );
       setLastSessionId(null);
       setLastQualifiesForPassport(false);
       setLastEvidenceStatus(null);
@@ -409,8 +481,12 @@ export function SpeakerBooth({
         return;
       }
       setStatus('error');
-      if (error instanceof ApiRequestError && error.status === 401) {
-        setStatusNote('Your session expired. Sign in again above to continue practicing.');
+      if (error instanceof ApiRequestError) {
+        if (error.status === 401) {
+          setStatusNote('Your session expired. Sign in again above to continue practicing.');
+        } else {
+          setStatusNote(error.detail);
+        }
       } else {
         setStatusNote(
           'Live coaching service is temporarily offline. Please try again shortly.',
@@ -418,6 +494,28 @@ export function SpeakerBooth({
       }
     }
   };
+
+  const finalizeAndAnalyzeLiveMic = async (): Promise<void> => {
+    const capturedAudio = await stopAudioCapture();
+    if (!mountedRef.current) {
+      return;
+    }
+    const spoken = transcriptRef.current.trim();
+    const duration = Math.max(2.0, elapsedSecondsRef.current);
+    if (capturedAudio !== null && capturedAudio.size > 0) {
+      const filename = resolveRecordingFilename(capturedAudio.type);
+      await submitAudioUpload(capturedAudio, filename, duration, spoken);
+    } else if (spoken.length >= 5 && currentTopic !== undefined) {
+      await runSseAnalysis(currentTopic.prompt, spoken, duration);
+    } else {
+      setStatus('idle');
+      setStatusNote(
+        'Recording stopped. Speak at least one full sentence, upload an audio clip, or use Run Guided Practice Demo.',
+      );
+    }
+  };
+
+  finalizeMicRef.current = finalizeAndAnalyzeLiveMic;
 
   const handleStartLiveMic = async (): Promise<void> => {
     if (!isAuthenticated) {
@@ -427,25 +525,27 @@ export function SpeakerBooth({
     }
 
     if (status === 'recording') {
-      const capturedAudio = await stopAudioCapture();
-      const spoken = transcript.trim();
-      const duration = Math.max(2.0, elapsedSeconds);
-      if (capturedAudio !== null && capturedAudio.size > 0) {
-        await submitAudioUpload(capturedAudio, 'live-recording.webm', duration, spoken);
-      } else if (spoken.length >= 5 && currentTopic !== undefined) {
-        await runSseAnalysis(currentTopic.prompt, spoken, duration);
-      } else {
-        setStatus('idle');
-        setStatusNote(
-          'Recording stopped. Speak at least one full sentence, upload an audio clip, or use Run Guided Practice Demo.',
-        );
-      }
+      await finalizeAndAnalyzeLiveMic();
       return;
     }
 
+    const activeGen = captureGenRef.current + 1;
+    captureGenRef.current = activeGen;
+
+    let acquiredStream: MediaStream | null = null;
+    let acquiredContext: AudioContext | null = null;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      acquiredStream = stream;
+      if (!mountedRef.current || captureGenRef.current !== activeGen) {
+        stream.getTracks().forEach((track) => {
+          track.stop();
+        });
+        return;
+      }
+
       const context = new AudioContext();
+      acquiredContext = context;
       const source = context.createMediaStreamSource(stream);
       const analyser = context.createAnalyser();
       analyser.fftSize = 64;
@@ -496,6 +596,7 @@ export function SpeakerBooth({
 
       setStatus('recording');
       setElapsedSeconds(0);
+      elapsedSecondsRef.current = 0;
       setStatusNote(
         'Recording live audio — speak clearly for at least 5 seconds, then click Stop & Analyze Mic.',
       );
@@ -503,10 +604,10 @@ export function SpeakerBooth({
       const startedAt = performance.now();
       timerIdRef.current = window.setInterval(() => {
         const sec = Math.min(30, (performance.now() - startedAt) / 1000);
+        elapsedSecondsRef.current = sec;
         setElapsedSeconds(sec);
         if (sec >= 30) {
-          void stopAudioCapture();
-          setStatus('idle');
+          void finalizeMicRef.current();
         }
       }, 120);
 
@@ -524,10 +625,21 @@ export function SpeakerBooth({
       };
       renderMicLoop();
     } catch {
-      setStatus('error');
-      setStatusNote(
-        'Microphone permission denied or hardware missing. Upload an audio clip or click Run Guided Practice Demo.',
-      );
+      if (acquiredStream !== null) {
+        acquiredStream.getTracks().forEach((track) => {
+          track.stop();
+        });
+      }
+      if (acquiredContext !== null) {
+        void acquiredContext.close();
+      }
+      await stopAudioCapture();
+      if (mountedRef.current) {
+        setStatus('error');
+        setStatusNote(
+          'Microphone permission denied or hardware missing. Upload an audio clip or click Run Guided Practice Demo.',
+        );
+      }
     }
   };
 
@@ -537,9 +649,13 @@ export function SpeakerBooth({
     if (file === undefined) {
       return;
     }
-    const duration = elapsedSeconds >= 5 ? elapsedSeconds : 18.0;
     const companionText = transcript.trim().length >= 5 ? transcript.trim() : undefined;
-    void submitAudioUpload(file, file.name, duration, companionText);
+    void (async () => {
+      await stopAudioCapture();
+      const duration = await resolveUploadedAudioDuration(file);
+      setElapsedSeconds(duration);
+      await submitAudioUpload(file, file.name, duration, companionText);
+    })();
   };
 
   const handleSimulatedPitchDemo = async (): Promise<void> => {
@@ -560,13 +676,14 @@ export function SpeakerBooth({
     if (currentTopic === undefined) {
       return;
     }
+    await stopAudioCapture();
     const clean = transcript.trim();
     if (clean.length < 5) {
       setStatus('error');
       setStatusNote('Enter at least 5 characters in your pitch transcript before analyzing.');
       return;
     }
-    const duration = elapsedSeconds > 1 ? elapsedSeconds : 18.0;
+    const duration = elapsedSeconds >= 5 ? elapsedSeconds : 18.0;
     await runSseAnalysis(currentTopic.prompt, clean, duration);
   };
 
@@ -582,7 +699,7 @@ export function SpeakerBooth({
       const issued = await mintSpeakerBoothBadge({ session_id: lastSessionId });
       const verified = await verifyGrowthPassport(issued.public_presentation_token);
       onPassportMinted({ issued, verified, source: 'speaker-booth' });
-      await onSessionCompleted();
+      await onSessionCompleted(false);
       setMintedNotice(
         `Verified ${issued.fluency_tier} speaking badge saved directly to ${safeAlias}'s Growth Passport below.`,
       );
@@ -599,11 +716,13 @@ export function SpeakerBooth({
 
   const handleShuffleTopic = (): void => {
     setTopicIndex((prev) => (prev + 1) % SPEAKER_BOOTH_TOPICS.length);
+    setElapsedSeconds(0);
     setMintedNotice(null);
   };
 
   const handleSelectScenario = (index: number): void => {
     setTopicIndex(index);
+    setElapsedSeconds(0);
     setMintedNotice(null);
   };
 
@@ -755,10 +874,14 @@ export function SpeakerBooth({
               data-testid="booth-transcript-input"
               className="booth-textarea"
               rows={4}
+              maxLength={5000}
               value={transcript}
               placeholder="Choose a scenario and click 'Run Guided Practice Demo', record with your mic, upload an audio clip, or type your pitch here..."
               onChange={(event) => {
                 setTranscript(event.target.value);
+                if (status !== 'recording') {
+                  setElapsedSeconds(0);
+                }
               }}
             />
           </div>

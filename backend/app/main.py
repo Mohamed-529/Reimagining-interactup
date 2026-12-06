@@ -7,13 +7,15 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, Request, Response, status
+from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.middleware import SlowAPIMiddleware
+from slowapi.middleware import SlowAPIASGIMiddleware
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.api.routes.auth import router as auth_router
 from app.api.routes.colleges import router as colleges_router
@@ -73,6 +75,29 @@ def _sanitize_validation_errors(raw_errors: tuple[Any, ...] | list[Any]) -> list
     return sanitized
 
 
+class _SecurityHeadersMiddleware:
+    """Zero-buffering pure ASGI middleware attaching baseline HTTP security headers."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def _send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["X-Content-Type-Options"] = "nosniff"
+                headers["X-Frame-Options"] = "DENY"
+                headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+                headers["Cache-Control"] = "no-store"
+            await send(message)
+
+        await self.app(scope, receive, _send_with_headers)
+
+
 def create_app(settings_override: Settings | None = None) -> FastAPI:
     """Create and configure the hardened FastAPI application."""
     install_privacy_log_filters()
@@ -89,10 +114,10 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     # Store active settings on app state for lifespan & readiness checks
     app.state.settings = settings
 
-    # SlowAPI rate-limiting state and middleware
+    # SlowAPI rate-limiting state and pure-ASGI middleware (zero SSE TaskGroup overhead)
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-    app.add_middleware(SlowAPIMiddleware)
+    app.add_middleware(SlowAPIASGIMiddleware)
 
     @app.exception_handler(StudentNotFoundError)
     async def student_not_found_exception_handler(
@@ -160,14 +185,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         allow_headers=["Content-Type", "Accept", "X-CSRF-Token"],
     )
 
-    @app.middleware("http")
-    async def attach_security_headers(request: Request, call_next: Any) -> Response:
-        response: Response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Cache-Control"] = "no-store"
-        return response
+    app.add_middleware(_SecurityHeadersMiddleware)
 
     api_prefix = "/api/v1"
     app.include_router(auth_router, prefix=api_prefix)

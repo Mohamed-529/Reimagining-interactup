@@ -96,6 +96,14 @@ class AuthSessionResponse(StrictBaseModel):
     expires_at: str
 
 
+class AuthSessionBootstrapResponse(StrictBaseModel):
+    """Non-error session bootstrap payload supporting same-origin and cross-origin reloads."""
+
+    authenticated: bool
+    user: AuthUserResponse | None = None
+    csrf_token: str | None = None
+
+
 class AuthLogoutResponse(StrictBaseModel):
     """Response confirming server-side session revocation and cookie clearing."""
 
