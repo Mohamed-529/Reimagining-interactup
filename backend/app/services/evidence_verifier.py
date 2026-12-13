@@ -160,6 +160,47 @@ def evaluate_session_evidence(
     )
 
 
+def enforce_trusted_audio_evidence(
+    evaluation: SessionEvidenceEvaluation,
+    *,
+    environment: str,
+    input_mode: str,
+    stt_provider: str,
+    audio_sha256: str | None,
+) -> SessionEvidenceEvaluation:
+    """Block transcript-only sessions from earning real credentials.
+
+    The isolated test environment supports deterministic guided transcripts for
+    integration tests. Outside test, independent server-side STT on uploaded
+    audio is required; a browser-supplied transcript cannot establish that its
+    text matches the audio bytes.
+    """
+    if environment == "test":
+        return evaluation
+
+    trusted = (
+        input_mode == "audio_upload"
+        and stt_provider in {"openai_whisper", "deepgram"}
+        and bool(audio_sha256)
+    )
+    if trusted:
+        return evaluation
+
+    provenance_check = EvidenceCheckItem(
+        rule_id="trusted_audio_provenance",
+        label="Independent audio transcription",
+        passed=False,
+        actual="Transcript or audio provenance not independently verified",
+        requirement="Uploaded audio transcribed by a configured server-side STT provider",
+    )
+    return SessionEvidenceEvaluation(
+        evidence_status="needs_practice",
+        qualifies_for_passport=False,
+        checks=[*evaluation.checks, provenance_check],
+        failed_reasons=[*evaluation.failed_reasons, provenance_check.requirement],
+    )
+
+
 def evaluate_newly_eligible_achievements(
     *,
     session_doc: dict[str, Any],
