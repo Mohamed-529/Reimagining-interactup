@@ -1,5 +1,7 @@
 import {
   Component,
+  lazy,
+  Suspense,
   type ErrorInfo,
   type KeyboardEvent,
   type ReactNode,
@@ -8,15 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Canvas, type ThreeEvent, useFrame } from '@react-three/fiber';
-import { Line } from '@react-three/drei';
-import type { Group, Mesh } from 'three';
-import {
-  CIRCLE_ORDER,
-  type CircleNodeSpec,
-  INTERACTUP_CIRCLES,
-  type NodeGeometryKind,
-} from '../../data/circles';
+import { CIRCLE_ORDER, INTERACTUP_CIRCLES } from '../../data/circles';
 import type { MotionBudgetState } from '../../hooks/useBatteryAdaptiveMotion';
 import { isHardwareWebGLAvailable, isWebGLAvailable } from '../../lib/webgl';
 import type { AudienceId, CircleId } from '../../types/passport';
@@ -29,149 +23,14 @@ interface OrbitalCircleGraphProps {
   readonly onToggleJoinCircle: (circleId: CircleId) => void;
 }
 
+const OrbitalScene = lazy(() => import('./OrbitalScene'));
+
 const AUDIENCE_CORE_HEX: Record<AudienceId, string> = {
   students: '#f59e0b',
   colleges: '#38bdf8',
   companies: '#34d399',
   communities: '#fb7185',
 };
-
-function ProceduralGeometry({ kind }: { readonly kind: NodeGeometryKind }): ReactNode {
-  if (kind === 'octahedron') {
-    return <octahedronGeometry args={[0.32, 0]} />;
-  }
-  if (kind === 'dodecahedron') {
-    return <dodecahedronGeometry args={[0.3, 0]} />;
-  }
-  if (kind === 'icosahedron') {
-    return <icosahedronGeometry args={[0.31, 0]} />;
-  }
-  if (kind === 'tetrahedron') {
-    return <tetrahedronGeometry args={[0.35, 0]} />;
-  }
-  return <boxGeometry args={[0.42, 0.42, 0.42]} />;
-}
-
-interface OrbitalRigProps {
-  readonly coreColor: string;
-  readonly selectedCircleId: CircleId;
-  readonly hoveredCircleId: CircleId | null;
-  readonly onSelectCircle: (circleId: CircleId) => void;
-  readonly onHoverCircle: (circleId: CircleId | null) => void;
-  readonly animate: boolean;
-}
-
-function OrbitalNexusRig({
-  coreColor,
-  selectedCircleId,
-  hoveredCircleId,
-  onSelectCircle,
-  onHoverCircle,
-  animate,
-}: OrbitalRigProps): ReactNode {
-  const orbitGroupRef = useRef<Group>(null);
-  const coreRef = useRef<Mesh>(null);
-
-  const ringPoints = useMemo<[number, number, number][]>(() => {
-    const pts: [number, number, number][] = [];
-    const steps = 64;
-    const radius = 2.24;
-    for (let i = 0; i <= steps; i += 1) {
-      const a = (i / steps) * Math.PI * 2;
-      pts.push([Math.cos(a) * radius, Math.sin(a * 2) * 0.16, Math.sin(a) * radius]);
-    }
-    return pts;
-  }, []);
-
-  const nodePositions = useMemo(() => {
-    return CIRCLE_ORDER.map((id) => {
-      const spec: CircleNodeSpec = INTERACTUP_CIRCLES[id];
-      const x = Math.cos(spec.orbitAngleRad) * spec.orbitRadius;
-      const z = Math.sin(spec.orbitAngleRad) * spec.orbitRadius;
-      return { id, spec, position: [x, spec.elevationY, z] as [number, number, number] };
-    });
-  }, []);
-
-  useFrame((_state, delta) => {
-    if (!animate) {
-      return;
-    }
-    if (orbitGroupRef.current !== null) {
-      orbitGroupRef.current.rotation.y += delta * 0.14;
-    }
-    if (coreRef.current !== null) {
-      coreRef.current.rotation.x += delta * 0.16;
-      coreRef.current.rotation.z += delta * 0.11;
-    }
-  });
-
-  const handleNodeClick = (circleId: CircleId) => (event: ThreeEvent<MouseEvent>): void => {
-    event.stopPropagation();
-    onSelectCircle(circleId);
-  };
-
-  return (
-    <group position={[0, 0.28, 0]} rotation={[0.3, 0.36, 0]}>
-      {/* Central InteractUp Nexus Core */}
-      <mesh ref={coreRef}>
-        <icosahedronGeometry args={[0.84, 1]} />
-        <meshStandardMaterial color={coreColor} roughness={0.28} metalness={0.52} flatShading />
-      </mesh>
-      <mesh>
-        <icosahedronGeometry args={[1.14, 1]} />
-        <meshBasicMaterial color="#94a3b8" wireframe transparent opacity={0.18} />
-      </mesh>
-
-      {/* Dual orbital rings */}
-      <mesh rotation={[Math.PI / 2.2, 0.18, 0]}>
-        <torusGeometry args={[2.24, 0.014, 8, 64]} />
-        <meshStandardMaterial color="#3c4b66" roughness={0.45} metalness={0.6} />
-      </mesh>
-      <Line points={ringPoints} color={coreColor} lineWidth={1.1} transparent opacity={0.46} />
-
-      {/* 5 Interactive Orbiting Circle Nodes */}
-      <group ref={orbitGroupRef}>
-        {nodePositions.map(({ id, spec, position }) => {
-          const isSelected = id === selectedCircleId;
-          const isHovered = id === hoveredCircleId;
-          const scale = isSelected ? 1.32 : isHovered ? 1.18 : 1;
-
-          return (
-            <group key={id} position={position}>
-              <mesh
-                scale={scale}
-                onClick={handleNodeClick(id)}
-                onPointerOver={(event) => {
-                  event.stopPropagation();
-                  document.body.style.cursor = 'pointer';
-                  onHoverCircle(id);
-                }}
-                onPointerOut={() => {
-                  document.body.style.cursor = 'auto';
-                  onHoverCircle(null);
-                }}
-              >
-                <ProceduralGeometry kind={spec.geometryKind} />
-                <meshStandardMaterial
-                  color={spec.accentHex}
-                  emissive={spec.accentHex}
-                  emissiveIntensity={isSelected ? 0.58 : isHovered ? 0.36 : 0.14}
-                  roughness={0.25}
-                  metalness={0.48}
-                  flatShading
-                />
-              </mesh>
-              <mesh rotation={[Math.PI / 2, 0, 0]} visible={isSelected || isHovered}>
-                <torusGeometry args={[0.52, 0.022, 8, 32]} />
-                <meshBasicMaterial color={isSelected ? '#f4f6fa' : spec.accentHex} />
-              </mesh>
-            </group>
-          );
-        })}
-      </group>
-    </group>
-  );
-}
 
 interface BoundaryProps {
   readonly fallback: ReactNode;
@@ -289,7 +148,7 @@ export function OrbitalCircleGraph({
 }: OrbitalCircleGraphProps): ReactNode {
   const [selectedCircleId, setSelectedCircleId] = useState<CircleId>('fluency-debates');
   const [hoveredCircleId, setHoveredCircleId] = useState<CircleId | null>(null);
-  const [prefer2DView, setPrefer2DView] = useState<boolean>(false);
+  const [prefer2DView, setPrefer2DView] = useState<boolean>(motionBudget.reducedMotion);
   const [canvasInView, setCanvasInView] = useState<boolean>(false);
   const stageContainerRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Partial<Record<CircleId, HTMLButtonElement | null>>>({});
@@ -321,8 +180,7 @@ export function OrbitalCircleGraph({
   }, []);
 
   const show2D = prefer2DView || !hasWebGL;
-  const runContinuous3DLoop =
-    motionBudget.shouldAnimate3D && canvasInView && hardwareAcceleratedWebGL;
+  const runContinuous3DLoop = motionBudget.shouldAnimate3D && canvasInView && hardwareAcceleratedWebGL;
 
   const activateByIndex = (nextIndex: number): void => {
     const nextId = CIRCLE_ORDER[nextIndex];
@@ -333,10 +191,7 @@ export function OrbitalCircleGraph({
     tabRefs.current[nextId]?.focus();
   };
 
-  const handleSelectorKeyDown = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    currentIndex: number,
-  ): void => {
+  const handleSelectorKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number): void => {
     const total = CIRCLE_ORDER.length;
     if (event.key === 'ArrowRight') {
       event.preventDefault();
@@ -365,8 +220,7 @@ export function OrbitalCircleGraph({
     />
   );
 
-  const previewCircle =
-    hoveredCircleId !== null ? INTERACTUP_CIRCLES[hoveredCircleId] : selectedCircle;
+  const previewCircle = hoveredCircleId !== null ? INTERACTUP_CIRCLES[hoveredCircleId] : selectedCircle;
 
   return (
     <section
@@ -381,8 +235,8 @@ export function OrbitalCircleGraph({
             Explore the 5 InteractUp Learning Circles
           </h2>
           <p className="section-subtitle">
-            Click any orbiting sphere—or use the circle tabs below—to preview live peer rooms,
-            upcoming batch timings, and reserve your spot.
+            Choose a circle to see a sample activity and save your membership. Live schedules are confirmed
+            separately.
           </p>
         </div>
 
@@ -404,11 +258,7 @@ export function OrbitalCircleGraph({
       </div>
 
       {/* Accessible Keyboard Circle Selector Bar (100% parity with 3D nodes) */}
-      <div
-        className="circle-selector-bar"
-        role="tablist"
-        aria-label="InteractUp 5 orbital circles"
-      >
+      <div className="circle-selector-bar" role="tablist" aria-label="InteractUp 5 orbital circles">
         {CIRCLE_ORDER.map((id, index) => {
           const circle = INTERACTUP_CIRCLES[id];
           const isSelected = id === selectedCircleId;
@@ -433,11 +283,7 @@ export function OrbitalCircleGraph({
                 handleSelectorKeyDown(event, index);
               }}
             >
-              <span
-                className="circle-dot"
-                style={{ backgroundColor: circle.accentHex }}
-                aria-hidden="true"
-              />
+              <span className="circle-dot" style={{ backgroundColor: circle.accentHex }} aria-hidden="true" />
               <span>{circle.shortName}</span>
               {circleJoined && <span className="circle-joined-tag">JOINED</span>}
             </button>
@@ -451,20 +297,13 @@ export function OrbitalCircleGraph({
           className="stage-panel orbital-canvas-panel"
           aria-label="Interactive 3D circle network"
         >
-          {show2D ? (
+          {show2D || !canvasInView ? (
             fallback2D
           ) : (
             <OrbitalWebGLBoundary fallback={fallback2D}>
-              <Canvas
-                frameloop={runContinuous3DLoop ? 'always' : 'demand'}
-                dpr={1}
-                camera={{ position: [0, 1.35, 6.0], fov: 42 }}
-                gl={{ antialias: hardwareAcceleratedWebGL, powerPreference: 'low-power' }}
-              >
-                <ambientLight intensity={0.75} />
-                <directionalLight position={[5, 6, 4]} intensity={1.4} color="#fff7ed" />
-                <pointLight position={[-4, -3, 3]} intensity={0.8} color={coreColor} />
-                <OrbitalNexusRig
+              <Suspense fallback={fallback2D}>
+                <OrbitalScene
+                  hardware={hardwareAcceleratedWebGL}
                   coreColor={coreColor}
                   selectedCircleId={selectedCircleId}
                   hoveredCircleId={hoveredCircleId}
@@ -472,7 +311,7 @@ export function OrbitalCircleGraph({
                   onHoverCircle={setHoveredCircleId}
                   animate={runContinuous3DLoop}
                 />
-              </Canvas>
+              </Suspense>
             </OrbitalWebGLBoundary>
           )}
 
@@ -489,7 +328,7 @@ export function OrbitalCircleGraph({
               />
               <span className="stage-tooltip-name">{previewCircle.shortName}</span>
               <span className="stage-tooltip-meta">
-                {String(previewCircle.activePeers)} active peers &middot; {previewCircle.nextBatch}
+                {joinedCircles.includes(previewCircle.id) ? 'Joined' : 'Explore circle'}
               </span>
             </div>
             <span className="stage-tooltip-hint">
@@ -513,18 +352,18 @@ export function OrbitalCircleGraph({
           testId="circle-detail-hud"
         >
           <div className="circle-hud-top">
-            <span className="badge badge-cyan">{selectedCircle.durationLabel.toUpperCase()}</span>
-            <span className="badge badge-verified">
-              {String(selectedCircle.activePeers)} ACTIVE PEERS
-            </span>
+            <span className="badge badge-cyan">EXAMPLE · {selectedCircle.durationLabel.toUpperCase()}</span>
+            <span className="badge badge-verified">{isJoined ? 'JOINED' : 'NOT JOINED'}</span>
           </div>
 
           <h3 className="circle-hud-title">{selectedCircle.name}</h3>
           <p className="circle-hud-tagline">{selectedCircle.tagline}</p>
 
           <div className="circle-slot-box">
-            <span className="metric-label">NEXT LIVE BATCH</span>
-            <span className="metric-value">{selectedCircle.nextBatch}</span>
+            <span className="metric-label">MEMBERSHIP</span>
+            <span className="metric-value">
+              {isJoined ? 'Saved to your profile' : 'Join to save this circle'}
+            </span>
           </div>
 
           <ul className="morph-highlight-list">
@@ -543,7 +382,7 @@ export function OrbitalCircleGraph({
                 onToggleJoinCircle(selectedCircle.id);
               }}
             >
-              {isJoined ? 'Spot Reserved · Leave Circle' : `Join ${selectedCircle.shortName}`}
+              {isJoined ? 'Leave Circle' : `Join ${selectedCircle.shortName}`}
             </button>
             <span className="circle-joined-count" data-testid="joined-circles-count">
               {String(joinedCircles.length)} / 5 Circles Joined

@@ -8,8 +8,6 @@ export interface CircleNodeSpec {
   readonly shortName: string;
   readonly badgeLabel: string;
   readonly tagline: string;
-  readonly activePeers: number;
-  readonly nextBatch: string;
   readonly durationLabel: string;
   readonly accentHex: string;
   readonly rituals: readonly [string, string, string];
@@ -45,8 +43,6 @@ export const INTERACTUP_CIRCLES: Record<CircleId, CircleNodeSpec> = {
     shortName: 'Fluency Debates',
     badgeLabel: 'Fluency Debates',
     tagline: '30-second live podium rounds with zero-shame filler telemetry and rapid rebuttal coaching.',
-    activePeers: 482,
-    nextBatch: 'Today · 7:30 PM IST',
     durationLabel: '30-min live sprint',
     accentHex: '#f59e0b',
     rituals: [
@@ -67,8 +63,6 @@ export const INTERACTUP_CIRCLES: Record<CircleId, CircleNodeSpec> = {
     shortName: 'Wellness Circles',
     badgeLabel: 'Wellness Circles',
     tagline: 'Low-pressure listening sanctuaries designed to lower stage anxiety and exam-week burnout.',
-    activePeers: 364,
-    nextBatch: 'Today · 8:30 PM IST',
     durationLabel: '25-min guided reset',
     accentHex: '#34d399',
     rituals: [
@@ -89,8 +83,6 @@ export const INTERACTUP_CIRCLES: Record<CircleId, CircleNodeSpec> = {
     shortName: 'Startup Launchpad',
     badgeLabel: 'Startup Launchpad',
     tagline: 'Founder-grade elevator pitches, moat teardowns, and co-founder matching across campuses.',
-    activePeers: 295,
-    nextBatch: 'Tomorrow · 6:00 PM IST',
     durationLabel: '45-min pitch lab',
     accentHex: '#38bdf8',
     rituals: [
@@ -111,8 +103,6 @@ export const INTERACTUP_CIRCLES: Record<CircleId, CircleNodeSpec> = {
     shortName: 'Mind Nutrients',
     badgeLabel: 'Mind Nutrients',
     tagline: 'High-signal 10-minute structured case breakdowns sharpening executive synthesis daily.',
-    activePeers: 518,
-    nextBatch: 'Daily · 9:00 PM IST',
     durationLabel: '10-min micro-case',
     accentHex: '#fb7185',
     rituals: [
@@ -133,8 +123,6 @@ export const INTERACTUP_CIRCLES: Record<CircleId, CircleNodeSpec> = {
     shortName: 'University Immersion',
     badgeLabel: 'University Immersion',
     tagline: 'New Delhi & national campus immersion chapters bridging classroom theory to recruiter-ready poise.',
-    activePeers: 640,
-    nextBatch: 'Sat · 11:00 AM IST',
     durationLabel: '90-min campus jam',
     accentHex: '#a78bfa',
     rituals: [

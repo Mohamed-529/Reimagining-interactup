@@ -36,8 +36,8 @@ function KineticTextReveal({ text, progress, reducedMotion }: KineticTextRevealP
       const start = (i / total) * 0.68;
       const end = Math.min(1, start + 0.28);
       const t = Math.max(0, Math.min(1, (latest - start) / Math.max(0.01, end - start)));
-      // Base opacity >= 0.58 preserves > 6.5:1 WCAG AA contrast before illumination
-      const opacity = 0.58 + t * 0.42;
+      // Keep the unrevealed text legible against the workspace surface.
+      const opacity = 0.74 + t * 0.26;
       const translateY = (1 - t) * 4;
       node.style.opacity = opacity.toFixed(3);
       node.style.transform = `translate3d(0, ${translateY.toFixed(2)}px, 0)`;
@@ -76,7 +76,7 @@ function KineticTextReveal({ text, progress, reducedMotion }: KineticTextRevealP
               spanRefs.current[wordIdx] = el;
             }}
             className="kinetic-word kinetic-char"
-            style={{ opacity: 0.58, transform: 'translate3d(0, 4px, 0)' }}
+            style={{ opacity: 0.74, transform: 'translate3d(0, 4px, 0)' }}
           >
             {word}
             {wordIdx < words.length - 1 ? '\u00A0' : ''}

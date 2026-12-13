@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
@@ -15,7 +16,8 @@ function resolveBackendPython(): string {
 }
 
 const backendPython = resolveBackendPython();
-const apiPort = process.env['E2E_API_PORT'] ?? '8000';
+const apiPort = process.env['E2E_API_PORT'] ?? '8126';
+process.env['E2E_OPERATOR_PASSWORD'] ??= randomBytes(24).toString('hex');
 
 export default defineConfig({
   testDir: './tests',
@@ -39,22 +41,24 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: `"${backendPython}" -m uvicorn app.main:app --host 127.0.0.1 --port ${apiPort}`,
+          command: `"${backendPython}" -m tests.browser_server`,
           cwd: resolve(import.meta.dirname, '../backend'),
           env: {
             ...process.env,
             ENVIRONMENT: 'test',
-            ALLOW_IN_MEMORY_FALLBACK: 'true',
+            ALLOW_IN_MEMORY_FALLBACK: 'false',
+            TEST_MONGODB_URI: process.env['TEST_MONGODB_URI'] ?? 'mongodb://127.0.0.1:27017',
+            E2E_API_PORT: apiPort,
             COOKIE_SECURE: 'false',
             COOKIE_SAMESITE: 'lax',
             ALLOWED_ORIGINS: 'http://127.0.0.1:4173,http://localhost:5173',
             PUBLIC_FRONTEND_URL: 'http://127.0.0.1:4173',
-            SESSION_SECRET: 'playwright-e2e-test-session-secret-minimum-32-chars',
+            SESSION_SECRET: randomBytes(32).toString('hex'),
             AUTH_REGISTER_RATE_LIMIT: '30/minute',
             SPEAKER_BOOTH_RATE_LIMIT: '30/minute',
           },
           url: `http://127.0.0.1:${apiPort}/api/v1/health`,
-          reuseExistingServer: !process.env['CI'],
+          reuseExistingServer: false,
           timeout: 60_000,
         },
         {
@@ -64,7 +68,7 @@ export default defineConfig({
             VITE_PROXY_TARGET: `http://127.0.0.1:${apiPort}`,
           },
           url: 'http://127.0.0.1:4173',
-          reuseExistingServer: !process.env['CI'],
+          reuseExistingServer: false,
           timeout: 60_000,
         },
       ],

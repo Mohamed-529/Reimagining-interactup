@@ -20,6 +20,8 @@ import type {
   StudentPublicStateResponse,
 } from '../types/passport';
 
+const REQUEST_TIMEOUT_MS=15000;
+const AUDIO_TIMEOUT_MS=90000;
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
 const CSRF_COOKIE_NAME = 'interactup_csrf';
 const SESSION_HINT_KEY = 'interactup_session_hint';
@@ -98,9 +100,9 @@ export class ApiRequestError extends Error {
 
 async function parseErrorDetail(response: Response, path: string): Promise<string> {
   try {
-    const body = (await response.json()) as { detail?: unknown; error?: unknown };
+    const body = (await response.json()) as { detail?: unknown; hint?: unknown; error?: unknown };
     if (typeof body.detail === 'string' && body.detail.trim().length > 0) {
-      return body.detail;
+      return typeof body.hint === 'string' ? body.detail+' '+body.hint : body.detail;
     }
     if (Array.isArray(body.detail) && body.detail.length > 0) {
       const first = body.detail[0] as { msg?: unknown };
@@ -117,7 +119,7 @@ async function parseErrorDetail(response: Response, path: string): Promise<strin
   return `API request failed (${String(response.status)}) on ${path}`;
 }
 
-async function requestJson<TResponse>(
+export async function requestJson<TResponse>(
   path: string,
   init: RequestInit,
   options?: { readonly includeCsrf?: boolean },
@@ -133,8 +135,10 @@ async function requestJson<TResponse>(
     }
   }
 
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
     credentials: 'include', // Uses HttpOnly Secure cookies — zero localStorage token leaks
     headers,
   });
@@ -254,6 +258,7 @@ export async function uploadAudioSpeakerSession(params: {
     credentials: 'include',
     headers,
     body: formData,
+    signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -356,7 +361,7 @@ export async function streamSpeakerDiagnostics(
     credentials: 'include',
     headers,
     body: JSON.stringify(payload),
-    ...(signal !== undefined ? { signal } : {}),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(AUDIO_TIMEOUT_MS)]) : AbortSignal.timeout(AUDIO_TIMEOUT_MS),
   };
 
   const response = await fetch(`${API_BASE_URL}/api/v1/speaker-booth/analyze-stream`, fetchInit);

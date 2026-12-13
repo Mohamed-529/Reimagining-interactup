@@ -21,3 +21,5 @@
 Network backend milestone · 13 December 2026. Added typed catalogue, application, review and collaboration contracts. Local MongoDB 7.0.26, Ruff lint/format and 92 backend tests passed, including competing writes, reconnect, invalid transitions, throttling and applicant isolation. Browser integration follows. See DESIGN.md, SOURCES.md and ENGINEERING_DIRECTIVES.md.
 
 Operator and evidence milestone · 13 December 2026. Verified offline creation, duplicate refusal and zero account promotion. Added bounded speech-provider retries and neutral upload names. Ruff passed and all 96 backend tests passed against local MongoDB. Repeated the production-mode HTTPS and MongoDB restart exercise successfully.
+
+Interface and browser milestone · 13 December 2026. Verified the public routes, 2D and optional 3D map, student application, collaboration and admin journeys, Studio and verifier. Reviewed 24 captures at four widths plus the WebGL and baseline views. Both TypeScript checks, ESLint, production build and all 26 Playwright tests passed locally with MongoDB. Entry JavaScript fell from 549.98 to 79.83 kB gzip. A deferred 953 kB graphics chunk still triggers a Vite warning.

@@ -143,8 +143,8 @@ export function AuthModal({
             <span className="auth-modal-kicker">InteractUp Account</span>
             <h2 id="auth-modal-title" className="auth-modal-title">
               {authMode === 'register'
-                ? 'Start your verified speaking record'
-                : 'Welcome back to your Studio'}
+                ? 'Create your InteractUp account'
+                : 'Welcome back to InteractUp'}
             </h2>
           </div>
           <button
@@ -258,8 +258,7 @@ export function AuthModal({
           </div>
 
           <p className="auth-bar-hint">
-            Begin at a clean 0-day streak. Every speaking badge is earned through live evidence—and
-            your practice coaching notes stay sealed in your private vault.
+            Track applications in My Journey and keep your speaking practice private.
           </p>
 
           {authError !== null && (

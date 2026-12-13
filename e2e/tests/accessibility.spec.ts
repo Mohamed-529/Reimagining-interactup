@@ -17,9 +17,9 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
 
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
-      'Momentum with Pause-on-Loss Streaks',
+      'Where potential meets opportunity.',
     );
-    await expect(page.getByTestId('blackbox-stage-frame')).toBeVisible();
+    await expect(page.getByRole('link',{name:'Explore opportunities',exact:true})).toBeVisible();
 
     // Hero must stay clutter-free: no inline auth form or embedded practice dashboard on `/`
     await expect(page.getByTestId('hero-auth-form')).toBeHidden();
@@ -126,7 +126,10 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    await expect(page.getByTestId('motion-budget-badge')).toContainText(/reduced/i);
+    await expect(page.locator('canvas')).toHaveCount(0);
+    await page.getByRole('link',{name:'The Living Network',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Communication',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Explore in 3D'})).toHaveCount(0);
 
     await page.goto('/studio');
     await expect(page.getByTestId('stage-motion-hud')).toHaveAttribute(
@@ -145,7 +148,7 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     expect(axeResults.violations).toEqual([]);
   });
 
-  test('renders SEASATS cinematic showcase, auth modal, hairline HUD chapters, minimal previews & /studio navigation with zero WCAG violations', async ({
+  test('routes through public goals, authentication, studio previews and credential verification with zero WCAG violations', async ({
     page,
   }) => {
     await page.goto('/');
@@ -160,39 +163,18 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('auth-modal')).toBeHidden();
 
-    // 2. Borderless hairline HUD chapters around pinned 3D stage
-    await expect(page.getByTestId('pip-speaker-booth')).toBeVisible();
-    await expect(page.getByTestId('pip-streak-protection')).toBeVisible();
-    await expect(page.getByTestId('pip-recruiter-verify')).toBeVisible();
-
-    // 3. Signature floating bottom pill dock morphs active mode & hero headline
-    const dock = page.getByTestId('floating-pill-dock');
-    await expect(dock).toBeVisible();
-    await expect(page.getByTestId('dock-btn-students')).toHaveAttribute('aria-pressed', 'true');
-
-    await page.getByTestId('dock-btn-colleges').click();
-    await expect(page.getByTestId('dock-btn-colleges')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/campus readiness/i);
-
-    await page.getByTestId('dock-btn-companies').click();
-    await expect(page.getByTestId('dock-btn-companies')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/verified voice/i);
-
-    // 4. High-contrast Daylight Mist editorial section ("Engineered for every ambition")
-    const daylight = page.getByTestId('daylight-pillars-section');
-    await expect(daylight).toBeVisible();
-    await expect(daylight.getByRole('heading', { level: 2 })).toContainText(
-      'Engineered for every ambition',
-    );
-    await page
-      .getByTestId('daylight-pillar-growth-passport')
-      .getByRole('button', { name: 'Inspect Capabilities' })
-      .click();
-    await expect(page.getByTestId('daylight-pillar-growth-passport')).toContainText(
-      'Open Growth Passport',
-    );
-
-    // 5. Minimal interactive landing previews (30s Cadence Preview & Verify Candidate Passport)
+    await expect(page.getByTestId('judge-inspector-trigger')).toHaveCount(0);
+    for (const goal of ['Communication','Industry','Competitions']) {
+      const link = page.locator('.goals').getByRole('link',{name:goal,exact:true});
+      await expect(link).toHaveAttribute('href','/explore?goal='+goal);
+      await link.click();
+      await expect(page.getByRole('combobox',{name:'Goal',exact:true})).toHaveValue(goal);
+      await expect(page.locator('.listing').first()).toContainText(goal);
+      await page.goBack();
+    }
+    await page.getByTestId('nav-studio-link').click();
+    await expect(page.getByTestId('studio-route-root')).toBeVisible();
+    await page.locator('.previews summary').click();
     await expect(page.getByTestId('landing-cadence-preview')).toBeVisible();
     await page.getByTestId('landing-mic-check-btn').click();
     await expect(page.getByTestId('landing-mic-check-btn')).toContainText(/stop check/i);
@@ -212,10 +194,8 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
       .analyze();
     expect(landingAxe.violations).toEqual([]);
 
-    // 6. Clean client-side navigation to dedicated /studio workspace
     await page.getByTestId('landing-verify-preview-btn').click();
-    await expect(page).toHaveURL(/\/studio/);
-    await expect(page).toHaveURL(/#recruiter-portal-section/);
-    await expect(page.getByTestId('studio-route-root')).toBeVisible();
+    await expect(page).toHaveURL(/\/verify$/);
+    await expect(page.getByTestId('recruiter-status-pill')).toHaveText('Not verified');
   });
 });

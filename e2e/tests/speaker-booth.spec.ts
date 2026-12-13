@@ -23,34 +23,36 @@ test.describe('InteractUp Nexus 3D — Authenticated Orbital Circles & Live SSE 
     const immersionTab = page.getByRole('tab', { name: /University Immersion/ });
 
     await expect(fluencyTab).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('circle-detail-hud')).toContainText('482 ACTIVE PEERS');
+    await expect(page.getByTestId('circle-detail-hud')).toContainText('Fluency & Impromptu Debates');
+    await expect(page.getByTestId('circle-detail-hud')).toContainText('NOT JOINED');
+    await expect(page.getByTestId('circle-detail-hud')).not.toContainText(/active peers|next live batch/i);
 
     // Step across all 5 circles via ArrowRight keyboard navigation
     await fluencyTab.focus();
     await page.keyboard.press('ArrowRight');
     await expect(wellnessTab).toBeFocused();
-    await expect(page.getByTestId('circle-detail-hud')).toContainText(
-      'Wellness & Peer Support Circles',
-    );
+    await expect(page.getByTestId('circle-detail-hud')).toContainText('Wellness & Peer Support Circles');
 
     await page.keyboard.press('ArrowRight');
     await expect(launchpadTab).toBeFocused();
-    await expect(page.getByTestId('circle-detail-hud')).toContainText(
-      'Startup Launchpad & Co-Founder Hub',
-    );
+    await expect(page.getByTestId('circle-detail-hud')).toContainText('Startup Launchpad & Co-Founder Hub');
 
     // Join Startup Launchpad (persisted via CSRF-protected /students/me/circles): 0 -> 1
     await page.getByTestId('join-circle-button').click();
     await expect(page.getByTestId('joined-circles-count')).toContainText('1 / 5 Circles Joined');
+    await expect(page.getByTestId('circle-detail-hud')).toContainText('Saved to your profile');
+    await expect(page.getByTestId('join-circle-button')).toHaveAttribute('aria-pressed', 'true');
 
     await launchpadTab.focus();
     await page.keyboard.press('ArrowRight');
     await expect(nutrientsTab).toBeFocused();
-    await expect(page.getByTestId('circle-detail-hud')).toContainText('518 ACTIVE PEERS');
+    await expect(page.getByTestId('circle-detail-hud')).toContainText('Mind Nutrients (10-Min Casing Batches)');
+    await expect(page.getByTestId('circle-detail-hud')).toContainText('NOT JOINED');
 
     await page.keyboard.press('ArrowRight');
     await expect(immersionTab).toBeFocused();
-    await expect(page.getByTestId('circle-detail-hud')).toContainText('640 ACTIVE PEERS');
+    await expect(page.getByTestId('circle-detail-hud')).toContainText('University Immersion Chapters');
+    await expect(page.getByTestId('circle-detail-hud')).toContainText('NOT JOINED');
 
     // Switch to 2D accessible orbital map fallback and verify zero WCAG violations
     await page.getByRole('button', { name: 'Switch to 2D Accessible Map' }).click();
@@ -83,12 +85,8 @@ test.describe('InteractUp Nexus 3D — Authenticated Orbital Circles & Live SSE 
 
     // Verify 3 realistic speaking scenarios and select Impromptu Debate Rebuttal (contains fillers)
     await expect(page.getByTestId('scenario-btn-startup-pitch')).toContainText('60s Startup Pitch');
-    await expect(page.getByTestId('scenario-btn-debate-rebuttal')).toContainText(
-      'Impromptu Debate Rebuttal',
-    );
-    await expect(page.getByTestId('scenario-btn-campus-leadership')).toContainText(
-      'Campus Leadership Intro',
-    );
+    await expect(page.getByTestId('scenario-btn-debate-rebuttal')).toContainText('Impromptu Debate Rebuttal');
+    await expect(page.getByTestId('scenario-btn-campus-leadership')).toContainText('Campus Leadership Intro');
     await page.getByTestId('scenario-btn-debate-rebuttal').click();
     await expect(page.getByTestId('booth-topic-banner')).toContainText('5-minute live defense');
 
@@ -115,9 +113,7 @@ test.describe('InteractUp Nexus 3D — Authenticated Orbital Circles & Live SSE 
     });
 
     // Verify Growth Passport displays saved badge while hiding private demerits
-    await expect(page.getByTestId('passport-verified-badge')).toContainText(
-      'Verified · Speaking Badge',
-    );
+    await expect(page.getByTestId('passport-verified-badge')).toContainText('Verified · Speaking Badge');
     await expect(page.getByTestId('passport-badges-claim')).toContainText('Speaker Booth');
     const tokenText = await page.getByTestId('verified-sd-jwt-output').innerText();
     expect(tokenText.toLowerCase()).not.toContain('private_demerit');
@@ -190,10 +186,9 @@ test.describe('InteractUp Nexus 3D — Authenticated Orbital Circles & Live SSE 
       buffer: wav,
     });
 
-    await expect(page.getByTestId('evidence-verdict-badge')).toContainText(
-      'Verified · Audio Provenance',
-      { timeout: 10_000 },
-    );
+    await expect(page.getByTestId('evidence-verdict-badge')).toContainText('Verified · Audio Provenance', {
+      timeout: 10_000,
+    });
     await expect(page.getByTestId('mint-badge-button')).toBeEnabled();
     await expect(page.getByTestId('streak-count-value')).toContainText('1 days');
     await expect(page.getByTestId('achievement-rule-audio_podium_verified')).toContainText('Earned');

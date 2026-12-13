@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { registerStudentAccount } from './authHelper';
+import { registerStudentAccount, loginOperator } from './authHelper';
 
 test.describe('InteractUp Nexus 3D — Authenticated Passport, Revocation & Inspector Drawer', () => {
   test('verifies clean 0-state onboarding, Speaking Studio streak, Pause-on-Loss, Recruiter verification, revocation, and tamper rejection', async ({
@@ -85,7 +85,7 @@ test.describe('InteractUp Nexus 3D — Authenticated Passport, Revocation & Insp
   test('opens Judge Inspector Drawer, displays live SD-JWT privacy diff, passes WCAG 2.1 AA, and closes on Escape', async ({
     page,
   }) => {
-    await page.goto('/');
+    await loginOperator(page,'/studio?debug=1');
 
     const trigger = page.getByTestId('judge-inspector-trigger');
     await expect(trigger).toBeVisible();
