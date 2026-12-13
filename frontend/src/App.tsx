@@ -1,15 +1,15 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { AuthModal, type AuthModalMode } from './components/auth/AuthModal';
-import { OrbitalCircleGraph } from './components/canvas/OrbitalCircleGraph';
-import { JudgeInspectorDrawer } from './components/inspector/JudgeInspectorDrawer';
-import { RecruiterVerifierPortal } from './components/passport/RecruiterVerifierPortal';
-import { SpeakerBooth } from './components/speaker-booth/SpeakerBooth';
+const OrbitalCircleGraph = lazy(() => import('./components/canvas/OrbitalCircleGraph').then(module => ({ default: module.OrbitalCircleGraph })));
+const JudgeInspectorDrawer = lazy(() => import('./components/inspector/JudgeInspectorDrawer').then(module => ({ default: module.JudgeInspectorDrawer })));
+const RecruiterVerifierPortal = lazy(() => import('./components/passport/RecruiterVerifierPortal').then(module => ({ default: module.RecruiterVerifierPortal })));
+const SpeakerBooth = lazy(() => import('./components/speaker-booth/SpeakerBooth').then(module => ({ default: module.SpeakerBooth })));
 import { AudienceMorphShell } from './components/storytelling/AudienceMorphShell';
 import { DaylightPillarsSection } from './components/storytelling/DaylightPillarsSection';
 import { FloatingDockSwitcher } from './components/storytelling/FloatingDockSwitcher';
 import { LandingCadencePreview } from './components/storytelling/LandingCadencePreview';
 import { LandingPassportPreview } from './components/storytelling/LandingPassportPreview';
-import { SeasatsScrollStage } from './components/storytelling/SeasatsScrollStage';
+const SeasatsScrollStage = lazy(() => import('./components/storytelling/SeasatsScrollStage').then(module => ({ default: module.SeasatsScrollStage })));
 import { SplitScrollStory } from './components/storytelling/SplitScrollStory';
 import { useBatteryAdaptiveMotion } from './hooks/useBatteryAdaptiveMotion';
 import { useLenisSmoothScroll } from './hooks/useLenisSmoothScroll';
@@ -370,7 +370,7 @@ export function App(): ReactNode {
       : 'Sign in to save verified speaking progress';
 
   return (
-    <>
+    <Suspense fallback={<div role="status" className="container">Loading experience…</div>}>
       <header className="site-header seasats-header">
         <div className="container header-inner">
           <a
@@ -660,6 +660,6 @@ export function App(): ReactNode {
         studentId={activeStudentId}
         studentName={activeStudentName}
       />
-    </>
+    </Suspense>
   );
 }
