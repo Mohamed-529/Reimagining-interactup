@@ -61,28 +61,16 @@ export const AUDIENCE_PROFILES: Record<AudienceId, AudienceProfile> = {
     label: 'Students',
     signalMetric: '30-Second Speaking Studio',
     heroEyebrow: 'For Students & Emerging Builders',
-    heroHeadline: 'Turn stage fear into verified speaking mastery.',
+    heroHeadline: 'Build speaking confidence, one practice at a time.',
     heroLead:
-      'Rehearse impromptu pitches in a private speaking studio, protect your daily momentum with Pause-on-Loss streaks, and share a tamper-proof Growth Passport with recruiters.',
+      'Rehearse short pitches, keep track of practice and share eligible milestones through a selectively disclosed Growth Passport.',
     narrativeFocus:
-      'Practice without public embarrassment. Coaching slip-ups stay private in your personal vault while your verified speaking tier and consistency travel anywhere.',
+      'Practice with private coaching notes. Eligible audio-backed milestones can be presented through a separately verified credential.',
     accentHex: '#f59e0b',
     kpis: [
-      {
-        label: 'Active Builders',
-        value: '5,000+',
-        detail: 'Students sharpening impromptu clarity across cohorts',
-      },
-      {
-        label: 'Business Cases',
-        value: '400+',
-        detail: 'Real boardroom & startup pitch scenarios practiced live',
-      },
-      {
-        label: 'Breakthroughs',
-        value: '300+',
-        detail: 'Documented stage-fear to confident-speaker milestones',
-      },
+      { label: 'Speaking format', value: '30s', detail: 'Short guided speaking practice prompts' },
+      { label: 'Peer circles', value: '5', detail: 'Explore five themed circles in the studio' },
+      { label: 'Credential sharing', value: 'Opt-in', detail: 'Choose when to present eligible milestones' },
     ],
     featuredModule: {
       badge: 'Student Workspace',
@@ -90,9 +78,9 @@ export const AUDIENCE_PROFILES: Record<AudienceId, AudienceProfile> = {
       summary:
         'Live voice analysis catches filler words ("um", "like"), tracks speaking pace, and delivers instant coaching feedback—building your verified streak without zero-reset anxiety.',
       highlights: [
-        'Instant filler-word and pacing feedback as you speak',
+        'Speaking feedback on pacing, filler words and structure',
         'Pause-on-Loss streak protection for exam weeks and rest days',
-        'One-click verified Growth Passport ready for applications',
+        'Opt-in Growth Passport sharing for eligible milestones',
       ],
       ctaLabel: 'Open Speaking Studio',
       ctaHref: '#speaker-booth-section',
@@ -103,36 +91,24 @@ export const AUDIENCE_PROFILES: Record<AudienceId, AudienceProfile> = {
     label: 'Colleges',
     signalMetric: 'Campus Immersion & Outcomes',
     heroEyebrow: 'For Universities & Placement Cells',
-    heroHeadline: 'Quantifiable placement readiness across every campus cohort.',
+    heroHeadline: 'A clearer way to support students as they practice and grow.',
     heroLead:
-      'Launch structured New Delhi University Immersion chapters uniting Wellness, Fluency, and Startup Launchpad circles—while keeping every student’s personal coaching logs private.',
+      'Explore how campus circles could bring speaking practice, peer support and startup conversations together while keeping student coaching notes private.',
     narrativeFocus:
-      'Give faculty and placement directors clear cohort progression insights while protecting student psychological safety by design.',
+      'Explore a tenant-scoped student workspace and evidence-backed participation records.',
     accentHex: '#38bdf8',
     kpis: [
-      {
-        label: 'Campus Builders',
-        value: '5,000+',
-        detail: 'Cross-disciplinary undergraduates across active circles',
-      },
-      {
-        label: 'Case Simulations',
-        value: '400+',
-        detail: 'Faculty-vetted case debates & mock interview rooms',
-      },
-      {
-        label: 'Fear Breakthroughs',
-        value: '300+',
-        detail: 'First-time speakers completing 30-second live podium runs',
-      },
+      { label: 'Campus programs', value: 'Circles', detail: 'Explore peer-led formats for student engagement' },
+      { label: 'Admin scope', value: 'Tenant', detail: 'College account data is access controlled' },
+      { label: 'Outcome reporting', value: 'Evidence', detail: 'Review recorded activity rather than estimated placement figures' },
     ],
     featuredModule: {
       badge: 'Campus Programs',
-      title: 'New Delhi University Immersion & Chapter ROI',
+      title: 'Campus Circles & Participation Workspace',
       summary:
-        'Deploy plug-and-play campus chapters with attendance-to-fluency lift tracking, faculty cohort views, and verified student achievement credentials.',
+        'Explore campus circles, student practice tools and participation records. Any institution-wide rollout needs agreement with InteractUp.',
       highlights: [
-        'Measured communication lift across every semester cohort',
+        'Review recorded activity instead of estimating communication lift',
         'Tri-circle programming: Wellness, Fluency, and Startup Launchpad',
         'Private student reflections sealed away from external sharing',
       ],
@@ -149,24 +125,12 @@ export const AUDIENCE_PROFILES: Record<AudienceId, AudienceProfile> = {
     heroLead:
       'Open a candidate’s Growth Passport to instantly confirm speaking fluency, practice consistency, and earned circle badges—without ever touching private coaching notes.',
     narrativeFocus:
-      'Replace unverified resume claims with authentic, tamper-proof communication credentials checked in seconds.',
+      'Verify the signature and status of a presented Growth Passport rather than relying on a visual badge.',
     accentHex: '#34d399',
     kpis: [
-      {
-        label: 'Verified Pool',
-        value: '5,000+',
-        detail: 'Builders training on structured verbal synthesis',
-      },
-      {
-        label: 'Case Benchmarks',
-        value: '400+',
-        detail: 'Standardized executive communication prompts evaluated',
-      },
-      {
-        label: 'Private Data Exposed',
-        value: 'Zero',
-        detail: 'Coaching notes and personal contact details remain sealed',
-      },
+      { label: 'Credential format', value: 'SD-JWT', detail: 'Selective-disclosure signed credential format' },
+      { label: 'Authenticity', value: 'Verify', detail: 'Check presented signatures and revocation status' },
+      { label: 'Privacy', value: 'Selective', detail: 'View the claims explicitly disclosed for verification' },
     ],
     featuredModule: {
       badge: 'Recruiter Verification',
@@ -189,32 +153,20 @@ export const AUDIENCE_PROFILES: Record<AudienceId, AudienceProfile> = {
     heroEyebrow: 'For Peer Circles & Mentor Networks',
     heroHeadline: 'High-trust circles designed for sustained human growth.',
     heroLead:
-      'Cultivate Wellness & Mind Nutrients circles, peer feedback sprints, and portable appreciation credentials that reward consistency over vanity metrics.',
+      'Explore themed peer circles, guided practice and optional credential sharing.',
     narrativeFocus:
-      'Every reflection, live critique, and breakthrough compounds inside a calm, supportive sanctuary built for craft and mental clarity.',
+      'Use private practice and peer-circle tools to support individual learning.',
     accentHex: '#fb7185',
     kpis: [
-      {
-        label: 'Circle Builders',
-        value: '5,000+',
-        detail: 'Peer mentors and founders practicing weekly together',
-      },
-      {
-        label: 'Live Case Labs',
-        value: '400+',
-        detail: 'Collaborative storytelling and startup pitch circles',
-      },
-      {
-        label: 'Podium Wins',
-        value: '300+',
-        detail: 'Documented community stage-fear breakthroughs',
-      },
+      { label: 'Peer circles', value: '5', detail: 'Five themed studio circles are available to explore' },
+      { label: 'Membership', value: 'Opt-in', detail: 'Students choose which circles to join' },
+      { label: 'Recognition', value: 'Badges', detail: 'View achievements backed by stored session evidence' },
     ],
     featuredModule: {
       badge: 'Peer Networks',
       title: 'Wellness & Mind Nutrients Circles',
       summary:
-        'Host small-group speaking rituals, peer appreciation sessions, and Pause-on-Loss streak cohorts that prevent burnout while sustaining weekly momentum.',
+        'Explore speaking and peer-circle workflows. Programme availability and actual event dates require confirmation.',
       highlights: [
         'Structured 30-minute peer fluency & Mind Nutrients rituals',
         'Portable appreciation recognition backed by verified credentials',
@@ -238,7 +190,7 @@ export const IMPACT_STORY_MILESTONES: readonly StoryMilestone[] = [
     diagnosticTag: 'Instant Pace & Clarity Coaching',
     artifactTitle: 'Live Speech Coaching Snapshot',
     artifactMetricLabel: 'Cadence & Clarity',
-    artifactMetricValue: '142 WPM · 0 Fillers',
+    artifactMetricValue: 'Example · 142 WPM',
     artifactBullets: [
       'Catches filler words ("um", "uh", "like") in real time',
       'Actionable pacing advice without harsh public scoring',
@@ -252,11 +204,11 @@ export const IMPACT_STORY_MILESTONES: readonly StoryMilestone[] = [
     transformationArc: 'Momentum that survives exam week',
     headline: 'Pause-on-Loss Streak Ladder',
     kineticCopy:
-      'Traditional streak apps punish one missed day by erasing months of effort. InteractUp pauses your ladder rung on rest days so 300+ speakers sustain long-horizon confidence.',
+      'Pause-on-Loss preserves the recorded streak rung after a missed practice day. This is a feature description, not an organisation-wide outcome statistic.',
     diagnosticTag: 'Zero-Reset Streak Protection',
     artifactTitle: 'Protected Streak Ladder',
     artifactMetricLabel: 'Active Streak Shield',
-    artifactMetricValue: '42 DAYS PROTECTED',
+    artifactMetricValue: 'STREAK PAUSE DEMO',
     artifactBullets: [
       'Pauses instead of wiping mastery progress on missed days',
       'Weekly appreciation points compound into tier upgrades',
@@ -270,11 +222,11 @@ export const IMPACT_STORY_MILESTONES: readonly StoryMilestone[] = [
     transformationArc: 'Grow inside peer-led circles',
     headline: 'University Immersion & Circles',
     kineticCopy:
-      'Solo drills evolve into real rooms. Across New Delhi University Immersion chapters, 5,000+ builders tackle 400+ business cases inside Wellness, Fluency, and Startup Launchpad circles.',
-    diagnosticTag: '5 Peer Circles · 400+ Live Cases',
+      'Solo drills evolve into real rooms. The current workspace provides themed peer circles for speaking, wellbeing and startup practice. Campus adoption numbers are not yet verified.',
+    diagnosticTag: '5 Themed Peer Circles',
     artifactTitle: 'Campus & Peer Network',
     artifactMetricLabel: 'Active Network',
-    artifactMetricValue: '5,000+ Builders',
+    artifactMetricValue: '5 Circles',
     artifactBullets: [
       'Wellness & Mind Nutrients grounding rituals',
       'Fluency sprints with peer appreciation scoring',
@@ -288,11 +240,11 @@ export const IMPACT_STORY_MILESTONES: readonly StoryMilestone[] = [
     transformationArc: 'Prove mastery on your own terms',
     headline: 'Private Growth Passport',
     kineticCopy:
-      'When recruiters ask for proof, share one verified Growth Passport link. Your speaking tier and streak verify instantly while private coaching notes stay sealed away.',
+      'When you choose to share a real Growth Passport, the verifier checks its signature and status while withholding private coaching notes.',
     diagnosticTag: 'Selective Privacy Protection',
     artifactTitle: 'Verified Candidate Credential',
     artifactMetricLabel: 'Privacy Guarantee',
-    artifactMetricValue: '0 PRIVATE LEAKS',
+    artifactMetricValue: 'SELECTIVE SHARING',
     artifactBullets: [
       'Shares verified speaking tier, streak & earned circles',
       'Keeps private coaching notes, demerits & personal email sealed',
