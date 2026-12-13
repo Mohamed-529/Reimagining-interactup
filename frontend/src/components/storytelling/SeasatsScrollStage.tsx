@@ -315,7 +315,7 @@ export function SeasatsScrollStage({
                 </div>
                 <div className="hud-spec-row">
                   <dt>Practice Privacy</dt>
-                  <dd>100% Sealed Vault</dd>
+                  <dd>Private Claims Excluded</dd>
                 </div>
               </dl>
 
@@ -359,7 +359,7 @@ export function SeasatsScrollStage({
                 </div>
                 <div className="hud-spec-row">
                   <dt>Active Network</dt>
-                  <dd>5,000+ Student Builders</dd>
+                  <dd>5 Peer Circle Formats</dd>
                 </div>
               </dl>
 
@@ -384,8 +384,8 @@ export function SeasatsScrollStage({
               </div>
               <h2 className="hud-chapter-title">Tamper-Proof Growth Passport</h2>
               <p className="hud-chapter-copy">
-                Share one authentic credential link with hiring teams. Recruiters verify fluency
-                tiers, speaking consistency, and earned circle badges while private notes stay
+                Share a real, issued credential with hiring teams. The verifier checks fluency
+                tiers, speaking consistency, and earned circle badges while private notes remain
                 permanently hidden.
               </p>
 
@@ -396,7 +396,7 @@ export function SeasatsScrollStage({
                 </div>
                 <div className="hud-spec-row">
                   <dt>Private Vault</dt>
-                  <dd className="hud-value-emerald">0 Private Leaks</dd>
+                  <dd className="hud-value-emerald">Private Claims Withheld</dd>
                 </div>
                 <div className="hud-spec-row">
                   <dt>Control</dt>
