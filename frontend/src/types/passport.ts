@@ -11,7 +11,7 @@ export type FluencyTier = 'Foundations' | 'Articulate' | 'Persuasive' | 'Keynote
 
 export type RankTier = 'Warmup' | 'Fluent' | 'Keynote' | 'Sovereign';
 
-export type UserRole = 'student' | 'college_admin' | 'recruiter' | 'platform_admin';
+export type UserRole = 'student' | 'college_admin' | 'recruiter' | 'partner' | 'platform_admin';
 
 export type PublicDisclosableClaim =
   | 'fluency_tier'

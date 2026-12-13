@@ -18,7 +18,7 @@ from fastapi import Depends, HTTPException, Request, Response, status
 from app.core.config import Settings, get_settings
 from app.db.mongodb import mongo_manager
 
-Role = Literal["student", "college_admin", "recruiter", "platform_admin"]
+Role = Literal["student", "college_admin", "recruiter", "partner", "platform_admin"]
 
 # OWASP Argon2id configuration (memory=64 MiB, time=3, parallelism=4)
 _ARGON2_HASHER = PasswordHasher(
@@ -207,7 +207,7 @@ async def get_current_user(request: Request) -> AuthenticatedUser:
         )
 
     role_val = str(user_doc["role"])
-    if role_val not in {"student", "college_admin", "recruiter", "platform_admin"}:
+    if role_val not in {"student", "college_admin", "recruiter", "partner", "platform_admin"}:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid account role.",
