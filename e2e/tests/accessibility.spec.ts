@@ -71,7 +71,7 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     await page.keyboard.press('ArrowRight');
     await expect(collegesTab).toBeFocused();
     await expect(collegesTab).toHaveAttribute('aria-selected', 'true');
-    await expect(audiencePanel).toContainText('New Delhi University Immersion & Chapter ROI');
+    await expect(audiencePanel).toContainText('Campus Circles & Participation Workspace');
 
     await page.keyboard.press('ArrowRight');
     await expect(companiesTab).toBeFocused();
@@ -115,10 +115,10 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     await expect(pinnedStage).toBeVisible();
 
     await pinnedStage.getByRole('button', { name: '02' }).click();
-    await expect(page.getByTestId('active-story-artifact')).toContainText('42 DAYS PROTECTED');
+    await expect(page.getByTestId('active-story-artifact')).toContainText('STREAK PAUSE DEMO');
 
     await pinnedStage.getByRole('button', { name: '04' }).click();
-    await expect(page.getByTestId('active-story-artifact')).toContainText('0 PRIVATE LEAKS');
+    await expect(page.getByTestId('active-story-artifact')).toContainText('SELECTIVE SHARING');
   });
 
   test('obeys prefers-reduced-motion: reduce across showcase hero, split-scroll text, and 3D stage', async ({
@@ -199,8 +199,13 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     await page.getByTestId('landing-mic-check-btn').click();
 
     await expect(page.getByTestId('landing-passport-preview')).toBeVisible();
-    await page.getByTestId('landing-verify-preview-btn').click();
-    await expect(page.getByTestId('landing-passport-status')).toContainText('Verified Authentic');
+    await expect(page.getByTestId('landing-passport-status')).toContainText(
+      'Preview only · Not verified',
+    );
+    await expect(page.getByTestId('landing-passport-preview')).toContainText('0 / 5 Joined');
+    await expect(page.getByTestId('landing-passport-preview')).toContainText(
+      'Not checked · Use live verifier',
+    );
 
     const landingAxe = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -208,8 +213,9 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     expect(landingAxe.violations).toEqual([]);
 
     // 6. Clean client-side navigation to dedicated /studio workspace
-    await page.getByTestId('cadence-open-studio-btn').click();
+    await page.getByTestId('landing-verify-preview-btn').click();
     await expect(page).toHaveURL(/\/studio/);
+    await expect(page).toHaveURL(/#recruiter-portal-section/);
     await expect(page.getByTestId('studio-route-root')).toBeVisible();
   });
 });
