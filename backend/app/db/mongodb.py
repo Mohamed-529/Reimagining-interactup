@@ -168,6 +168,13 @@ class MongoManager:
             serverSelectionTimeoutMS=3000,
         )
 
+    @property
+    def database(self) -> AsyncIOMotorDatabase:
+        """Network workflows require durable storage even in development."""
+        if self._db is None:
+            raise StorageUnavailableError("MongoDB is unavailable.")
+        return self._db
+
     def _require_in_memory_allowed(self) -> None:
         if self._environment == "production" or not self._in_memory_enabled:
             raise StorageUnavailableError(

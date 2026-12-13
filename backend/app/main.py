@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pymongo.errors import PyMongoError
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIASGIMiddleware
@@ -20,6 +21,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.api.routes.auth import router as auth_router
 from app.api.routes.colleges import router as colleges_router
 from app.api.routes.health import router as health_router
+from app.api.routes.network import router as network_router
 from app.api.routes.passport import router as passport_router
 from app.api.routes.speaker_booth import router as speaker_booth_router
 from app.api.routes.students import router as students_router
@@ -32,6 +34,7 @@ from app.db.mongodb import (
     StudentNotFoundError,
     mongo_manager,
 )
+from app.repositories.directory import prepare_directory
 
 logger = logging.getLogger("app.http")
 
@@ -47,6 +50,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         allow_in_memory_fallback=settings.allow_in_memory_fallback,
     )
     try:
+        if mongo_manager.is_connected:
+            await prepare_directory(mongo_manager.database)
         yield
     finally:
         await mongo_manager.disconnect()
@@ -149,10 +154,11 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
             content={"detail": "A college workspace with this slug already exists."},
         )
 
+    @app.exception_handler(PyMongoError)
     @app.exception_handler(StorageUnavailableError)
     async def storage_unavailable_exception_handler(
         _request: Request,
-        _exc: StorageUnavailableError,
+        _exc: StorageUnavailableError | PyMongoError,
     ) -> JSONResponse:
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -191,6 +197,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.include_router(auth_router, prefix=api_prefix)
     app.include_router(colleges_router, prefix=api_prefix)
     app.include_router(health_router, prefix=api_prefix)
+    app.include_router(network_router, prefix=api_prefix)
     app.include_router(passport_router, prefix=api_prefix)
     app.include_router(speaker_booth_router, prefix=api_prefix)
     app.include_router(students_router, prefix=api_prefix)

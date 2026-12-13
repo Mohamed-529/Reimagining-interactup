@@ -17,3 +17,5 @@
 2026-12-13: GitHub-connected review identified and patched misleading preview verification, unsourced public metrics and transcript-only credential eligibility. An internal validation branch is used solely to run CI, with no PR. Promotion directly to main depends on green checks; live visual testing and deployed-storage confirmation remain separately outstanding.
 
 2026-12-13: Trust remediation promoted directly to main, commit `318426d`. Validation branch CI run `49057117101` succeeded across all 3 jobs before promotion. Scope: landing credential preview honesty, zero-state accuracy, unsourced impact-claim removal, trusted STT policy and defense-in-depth badge mint guard. Manual 360/768/1440 screenshots, real hosted MongoDB configuration and stakeholder-approved content remain open.
+
+Network backend milestone · 13 December 2026. Added typed catalogue, application, review and collaboration contracts. Local MongoDB 7.0.26, Ruff lint/format and 92 backend tests passed, including competing writes, reconnect, invalid transitions, throttling and applicant isolation. Browser integration follows. See DESIGN.md, SOURCES.md and ENGINEERING_DIRECTIVES.md.

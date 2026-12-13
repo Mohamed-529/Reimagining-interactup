@@ -43,3 +43,6 @@ For each task: read rules/plan → inspect baseline → identify smallest valuab
 - **Accessibility:** Maintain WCAG 2.1 AA contrast (`>= 4.5:1`), WAI-ARIA keyboard navigation, and zero `@axe-core/playwright` violations.
 - **Privacy & Security:** Never expose `private_demerit_points`, `private_demerit_notes`, or `private_email` in browser API responses, public SD-JWT presentations, or server logs.
 
+
+## 8. Owner engineering directives
+Read and apply [docs/ENGINEERING_DIRECTIVES.md](docs/ENGINEERING_DIRECTIVES.md) before implementation. Keep new domain contracts in schemas and TypeScript types, MongoDB operations in repositories, policy in services and React orchestration in hooks. Preserve security regressions when modernising existing modules.

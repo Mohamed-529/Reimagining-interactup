@@ -154,3 +154,6 @@ Generic AI chatbot; blockchain credentials; recruiter scoring of personal psycho
 
 A feature ships only if it serves a documented audience goal, improves clarity, demonstrates distinctive craft, works across input methods and can be explained as valuable to the organisation. The prize is discretionary; this plan is designed to meet the published criteria, not a claim of guaranteed success.
 
+
+## Owner update, 13 December 2026
+The owner added docs/ENGINEERING_DIRECTIVES.md. Include a 375px visual check, typed contracts, service and repository separation, duplicate and concurrent write tests, recovery states and the six-part release review. Existing experiments remain unapproved for live organisational use.
