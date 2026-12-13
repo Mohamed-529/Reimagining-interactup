@@ -10,11 +10,11 @@ Date: 2026-12-13. Inspected main f40a7ee8bc2af6b5649fab970293a91b310fd0e4. Statu
 ## Findings and disposition
 | ID | Evidence | Decision | State |
 |---|---|---|---|
-| T01 | LandingPassportPreview.tsx toggles previewVerified without API | Remove simulated authenticity, retain real verifier CTA | Open |
-| T02 | audiences.ts and SeasatsScrollStage.tsx include unsupported reach and outcome claims | Remove or source and date each claim | Open |
-| T03 | Preview defaults to named circles when zero joined | Display actual zero; distinguish examples from account data | Open |
-| T04 | README deployment allows ephemeral memory | Clearly label demo mode; verify production fails safely without persistent storage | Open |
-| T05 | E2E uses simulated pitch button to earn a streak | Inspect production availability and server enforcement; ensure simulation cannot mint genuine earned credentials | Investigation required |
+| T01 | LandingPassportPreview.tsx toggled previewVerified without API | Now labels the card an unverified illustration and navigates to the live verifier | Patched; CI pending |
+| T02 | audiences.ts, SeasatsScrollStage.tsx and SplitScrollStory.tsx included unverified reach and case statistics | Replaced with product-capability descriptions or clearly labelled illustrations | Patched; CI pending |
+| T03 | Preview defaulted to example circles when zero joined | Card displays the actual joined-circle count, including zero | Patched; CI pending |
+| T04 | Production memory-fallback concern | Source and tests confirm production rejects fallback, requires MongoDB, and returns 503 on storage outage; README clarified. Live hosted instance still unverified. | Code-level pass; deployment pending |
+| T05 | Transcript-only stream previously earned streaks/badges on every environment | New server provenance policy requires independently transcribed uploaded audio outside isolated test mode; badge mint rechecks provenance | Patched; CI pending |
 | UX01 | useRoutePath.ts only landing/studio and verifier alias | Introduce public discovery and partnership routes in Phase 2 | Planned |
 | UX02 | SeasatsScrollStage focuses on speaking and streaks | Reposition public narrative around organisation | Planned |
 | UX03 | Multiple 3D and technical inspector surfaces | Preserve useful network; move diagnostics away from public journey | Planned |
@@ -33,3 +33,11 @@ Auth, CSRF, role and tenant boundaries, real credential verification/revocation,
 
 ## Remaining gate
 Capture actual rendered screenshots at 360/768/1440 widths, keyboard and reduced-motion/no-WebGL checks, fresh build/test outputs and real deployment storage check. Confirm actual initiative catalogue and partnership requirements with organisation. No claim of phase completion until evidence exists. No PR; direct main application edits only after validation per AGENTS.md.
+
+## Candidate remediation verification plan
+
+- Playwright: preview shows 'Not verified', '0 / 5 Joined' and the verify CTA navigates to the real verifier.
+- Backend: provenance policy rejects guided transcripts and browser-only transcription outside test; accepts audio with independent server STT; legacy badge mint path rejects unsupported provenance.
+- Test-mode deterministic transcript fixtures remain isolated and are not production evidence.
+- GitHub Actions branch run must pass Ruff, pytest including new provenance cases, TS, ESLint, build, and E2E Axe.
+- Still needed for final phase closure: rendered screenshot review on representative viewports and live production MongoDB configuration checks. These are not claimed as complete.
