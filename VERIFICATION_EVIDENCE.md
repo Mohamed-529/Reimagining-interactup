@@ -1,3 +1,5 @@
+> Historical audit. See the [current public release review](docs/RELEASE.md) for the redesigned product.
+
 # InteractUp Nexus 3D — Code-Level Verification & Security Audit Evidence
 
 **Audit Timestamp:** `2026-12-02T16:09+05:30`  

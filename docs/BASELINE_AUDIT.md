@@ -1,5 +1,5 @@
 # Phase 0 — Baseline audit
-Date: 2026-12-13. Inspected main f40a7ee8bc2af6b5649fab970293a91b310fd0e4. Status: source audit recorded; trust remediation and visual/runtime qualification blocked.
+Date: 2026-12-13. Inspected main f40a7ee8bc2af6b5649fab970293a91b310fd0e4. Historical baseline. The follow-up below supersedes the original local execution blocker.
 
 ## Evidence
 - README, VERIFICATION_EVIDENCE.md, CI workflow, recruiter-verifier and performance-a11y specs inspected.
@@ -45,3 +45,7 @@ Capture actual rendered screenshots at 360/768/1440 widths, keyboard and reduced
 ## Phase 0 implementation outcome (2026-12-13)
 
 Trust fixes T01, T02, T03, and T05 were promoted to main at commit `318426d` after passing all three quality jobs: https://github.com/Mohamed-529/Reimagining-interactup/actions/runs/49057117101. T04 already had production fail-fast guards and MongoDB integration tests; README wording was corrected. The production deployment itself and human visual review across screen sizes have not been independently checked. No repository ZIP, PR or force-push was needed.
+
+## Local follow-up · 13 December 2026
+
+A working checkout of main at 680a1d9 was obtained. The previously blocked local build and screenshot checks were completed. Compared the unvalidated lazy import experiment in 9e80439 and kept component-level splitting with a public shell that remains visible while routes load. UX01–03 have working replacements. PERF01 is measured in the [release report](RELEASE.md). Removed unsourced circle attendance and batch timings, retained true membership counts and replaced simulated microphone readings with an opt-in check. The production-mode database restart exercise is local. No live account, hosted environment or InteractUp partnership was verified.

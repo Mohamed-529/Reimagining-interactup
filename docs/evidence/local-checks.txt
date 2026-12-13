@@ -1,0 +1,77 @@
+Selected local checks · 13 December 2026 · UTC
+Commands and required services are listed in README.md
+
+Ruff, pytest and local production-mode restart
+All checks passed!
+49 files already formatted
+........................................................................ [ 75%]
+........................                                                 [100%]
+96 passed in 23.97s
+production mode, TLS, MongoDB 7, API PID 40282 database PID 40162
+secure cookies + CSRF + brief saved as reviewing
+production mode, TLS, MongoDB 7, API PID 40403 database PID 40402
+PASS: validated existing session and identical reference, state, two audit entries after both restarts
+
+Frontend and Chromium browser suite · selected runner output
+> interactup-nexus-frontend@0.1.0 typecheck
+> tsc -b --noEmit
+> interactup-nexus-frontend@0.1.0 lint
+> eslint . --max-warnings 0
+> interactup-nexus-frontend@0.1.0 build
+> tsc -b && vite build
+✓ 1664 modules transformed.
+dist/assets/index-wiTPMP-p.css                     70.39 kB │ gzip:  13.85 kB
+dist/assets/webgl-BaAsR749.js                       0.69 kB │ gzip:   0.42 kB │ map:     2.62 kB
+dist/assets/Journey-DLupd8j0.js                     1.06 kB │ gzip:   0.59 kB │ map:     2.64 kB
+dist/assets/useBatteryAdaptiveMotion-C81aJQ4F.js    1.22 kB │ gzip:   0.55 kB │ map:     5.25 kB
+dist/assets/Impact-BE9E9L4T.js                      1.90 kB │ gzip:   0.92 kB │ map:     3.33 kB
+dist/assets/Verify-BEbNlQs_.js                      1.96 kB │ gzip:   1.01 kB │ map:     5.50 kB
+dist/assets/with-selector--HHUbOmM.js               2.40 kB │ gzip:   1.06 kB │ map:     8.95 kB
+dist/assets/Ecosystem-COILsC8W.js                   3.15 kB │ gzip:   1.55 kB │ map:     7.92 kB
+dist/assets/OrbitalScene-DQwVw68k.js                3.18 kB │ gzip:   1.38 kB │ map:    10.28 kB
+dist/assets/circles-D8tAGswB.js                     4.68 kB │ gzip:   2.08 kB │ map:     8.04 kB
+dist/assets/Admin-I0ltUJcs.js                       5.18 kB │ gzip:   1.98 kB │ map:    15.43 kB
+dist/assets/Partners-s5J1cips.js                    5.58 kB │ gzip:   2.21 kB │ map:    13.99 kB
+dist/assets/Explore-B2rI47eh.js                     5.68 kB │ gzip:   2.36 kB │ map:    16.27 kB
+dist/assets/JudgeInspectorDrawer-iUWqEUAW.js        6.87 kB │ gzip:   2.67 kB │ map:    19.58 kB
+dist/assets/OrbitalCircleGraph-QqCeSIhz.js          6.96 kB │ gzip:   2.82 kB │ map:    20.03 kB
+dist/assets/RecruiterVerifierPortal-7RbqBKSb.js    17.65 kB │ gzip:   5.93 kB │ map:    69.79 kB
+dist/assets/Space-B9eOnW2f.js                      73.12 kB │ gzip:  25.38 kB │ map:   388.14 kB
+dist/assets/Studio-B1L7pFip.js                    185.44 kB │ gzip:  62.80 kB │ map:   979.18 kB
+dist/assets/index-CERFtCvE.js                     254.23 kB │ gzip:  79.83 kB │ map: 1,132.89 kB
+dist/assets/SpeakerBooth-B3tpieKA.js              448.21 kB │ gzip: 129.51 kB │ map: 2,402.92 kB
+dist/assets/Line-OEqLcMqu.js                      953.27 kB │ gzip: 256.24 kB │ map: 4,267.26 kB
+✓ built in 9.23s
+> interactup-nexus-e2e@0.1.0 typecheck
+> tsc --noEmit
+> interactup-nexus-e2e@0.1.0 test
+> playwright test
+  ✓   1 [chromium] › tests/accessibility.spec.ts:5:3 › InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Accessibility & Reduced Motion › passes WCAG 2.1 AA axe-core checks on landing showcase with zero console errors or dev jargon (903ms)
+  ✓   2 [chromium] › tests/accessibility.spec.ts:47:3 › InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Accessibility & Reduced Motion › supports full WAI-ARIA keyboard navigation across all 4 audience tabs in /studio (1.7s)
+  ✓   3 [chromium] › tests/accessibility.spec.ts:96:3 › InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Accessibility & Reduced Motion › renders split-scroll impact story landmarks and switches pinned milestone artifacts in /studio (1.8s)
+  ✓   4 [chromium] › tests/accessibility.spec.ts:120:3 › InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Accessibility & Reduced Motion › obeys prefers-reduced-motion: reduce across showcase hero, split-scroll text, and 3D stage (2.3s)
+  ✓   5 [chromium] › tests/accessibility.spec.ts:147:3 › InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Accessibility & Reduced Motion › routes through public goals, authentication, studio previews and credential verification with zero WCAG violations (4.9s)
+  ✓   6 [chromium] › tests/network.spec.ts:27:3 › College brief has a real receipt, consent and a persisted review trail (2.2s)
+  ✓   7 [chromium] › tests/network.spec.ts:27:3 › Company brief has a real receipt, consent and a persisted review trail (2.2s)
+  ✓   8 [chromium] › tests/network.spec.ts:48:1 › anonymous discovery, history, missing links and retry (4.7s)
+  ✓   9 [chromium] › tests/network.spec.ts:72:1 › failed brief submission preserves the form without a false receipt (765ms)
+  ✓  10 [chromium] › tests/network.spec.ts:83:1 › admin publishes a dated listing, student applies, decision appears in My Journey (2.0s)
+  ✓  11 [chromium] › tests/network.spec.ts:130:3 › Living Network selection with reduced (855ms)
+  ✓  12 [chromium] › tests/network.spec.ts:130:3 › Living Network selection with unsupported (857ms)
+  ✓  13 [chromium] › tests/network.spec.ts:130:3 › Living Network selection with 3D (6.4s)
+  ✓  14 [chromium] › tests/network.spec.ts:152:1 › mobile menu, escape, touch targets and public viewport sweep (13.8s)
+  ✓  15 [chromium] › tests/network.spec.ts:195:1 › 3D labels stay readable and WebGL context loss restores the selection (6.7s)
+  ✓  16 [chromium] › tests/network.spec.ts:214:1 › a slow route download keeps the footer below the first viewport (469ms)
+[BROWSER_FPS_PROFILE] frames=90 median_ms=16.7 p95_ms=16.8 max_ms=16.8 est_fps=59.9 long_tasks_over_50ms=0 max_long_task_ms=0
+  ✓  17 [chromium] › tests/performance-a11y.spec.ts:20:3 › InteractUp Nexus 3D — Runtime FPS Profiling, Session Persistence & WCAG Audit › profiles real requestAnimationFrame timing and Long Tasks during scroll & Living Network interaction (2.9s)
+  ✓  18 [chromium] › tests/performance-a11y.spec.ts:130:3 › InteractUp Nexus 3D — Runtime FPS Profiling, Session Persistence & WCAG Audit › verifies full authenticated Student-to-Company journey across page reload with zero network demerit leakage (1.9s)
+  ✓  19 [chromium] › tests/performance-a11y.spec.ts:214:3 › InteractUp Nexus 3D — Runtime FPS Profiling, Session Persistence & WCAG Audit › passes WCAG 2.1 AA Axe-core across all 4 audience tabs and open Judge Inspector Drawer in /studio (9.2s)
+  ✓  20 [chromium] › tests/recruiter-verifier.spec.ts:6:3 › InteractUp Nexus 3D — Authenticated Passport, Revocation & Inspector Drawer › verifies clean 0-state onboarding, Speaking Studio streak, Pause-on-Loss, Recruiter verification, revocation, and tamper rejection (2.9s)
+  ✓  21 [chromium] › tests/recruiter-verifier.spec.ts:85:3 › InteractUp Nexus 3D — Authenticated Passport, Revocation & Inspector Drawer › opens Judge Inspector Drawer, displays live SD-JWT privacy diff, passes WCAG 2.1 AA, and closes on Escape (2.5s)
+  ✓  22 [chromium] › tests/right-wrong-inputs.spec.ts:25:3 › InteractUp Nexus 3D — Bug Hunter E2E Right vs Wrong Inputs Matrix › Flow 1 (Auth & Modal Logic): wrong credentials, duplicate email, stale error clearing, focus trap, guest guard & right login/reload/logout isolation (3.7s)
+  ✓  23 [chromium] › tests/right-wrong-inputs.spec.ts:123:3 › InteractUp Nexus 3D — Bug Hunter E2E Right vs Wrong Inputs Matrix › Flow 2 (Speaking Studio & Evidence Engine): wrong blank/short/spoofed audio inputs vs right WAV + verified badge minting (1.0s)
+  ✓  24 [chromium] › tests/right-wrong-inputs.spec.ts:186:3 › InteractUp Nexus 3D — Bug Hunter E2E Right vs Wrong Inputs Matrix › Flow 3 (Growth Passport Tamper, Revocation & Shareable /verify?passport= Link): wrong tokens never show Verified Authentic & shared URL auto-verifies publicly (3.7s)
+  ✓  25 [chromium] › tests/speaker-booth.spec.ts:6:3 › InteractUp Nexus 3D — Authenticated Orbital Circles & Live SSE Speaker Booth › interacts with all 5 orbital circles via keyboard, joins a circle, and toggles 2D accessible map (2.5s)
+  ✓  26 [chromium] › tests/speaker-booth.spec.ts:67:3 › InteractUp Nexus 3D — Authenticated Orbital Circles & Live SSE Speaker Booth › runs authenticated 30s pitch SSE stream and mints DB-verified SD-JWT badge with zero WCAG violations (2.3s)
+  ✓  27 [chromium] › tests/speaker-booth.spec.ts:129:3 › InteractUp Nexus 3D — Authenticated Orbital Circles & Live SSE Speaker Booth › Phase 2: blocks unverified practice badge minting, verifies real WAV audio upload, and persists session history & achievements across reload (2.5s)
+  27 passed (1.5m)

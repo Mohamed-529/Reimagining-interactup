@@ -1,6 +1,6 @@
 # InteractUp — Master Product and Execution Plan
 
-Status: approved direction from owner conversation; implementation and stakeholder validation pending. This is the canonical plan. Read AGENTS.md before editing.
+The public implementation and its local checks are recorded in [Progress](PROGRESS.md). The blueprint below preserves the original design hypotheses. Organisation approval, a hosted rehearsal and competition submission are still open. Read AGENTS.md before editing.
 
 ## North star and challenge requirements
 Deliver exceptional creativity, exceptional quality and exceptional real-world potential independently. The owner's supplied challenge wording emphasizes visually impressive, intuitive, interactive, genuinely useful experiences for students, colleges, companies and visitors, plus actual deployment potential, digital presence, brand attraction and collaboration. The existing site is a starting point, not a design limitation. Prize outcomes are discretionary and never an engineering acceptance metric.
@@ -157,3 +157,9 @@ A feature ships only if it serves a documented audience goal, improves clarity, 
 
 ## Owner update, 13 December 2026
 The owner added docs/ENGINEERING_DIRECTIVES.md. Include a 375px visual check, typed contracts, service and repository separation, duplicate and concurrent write tests, recovery states and the six-part release review. Existing experiments remain unapproved for live organisational use.
+
+## Implementation decisions · 13 December 2026
+
+The homepage uses a light editorial composition with original illustrative artwork, with the procedural network available on /ecosystem. This avoids loading WebGL for basic discovery. The five-circle learning tool stays in /studio. The inspector is restricted to operators with an explicit debug query. Public goals use the catalogue's audience and goal tags. The seed entries accept expressions of interest only, subject to programme-owner review. New dated openings and status changes are maintained in /admin.
+
+See [architecture](OPERATIONS.md), [design](DESIGN.md), [release review](RELEASE.md), [sources](SOURCES.md) and [demo and pilot questions](DEMO.md). The repository deliverable includes deployment instructions. A real launch and submission have separate external prerequisites.
