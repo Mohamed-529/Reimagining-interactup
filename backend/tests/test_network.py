@@ -206,3 +206,33 @@ async def test_concurrent_review_and_publication(async_client: AsyncClient, stor
 
     statuses = await asyncio.gather(review(), review())
     assert sorted(r.status_code for r in statuses) == [200, 409]
+
+
+async def test_offline_operator_does_not_promote_an_existing_account(storage):
+    from app.db.mongodb import UserAlreadyExistsError
+    from app.provision_operator import provision
+    from app.schemas.auth import AuthRegisterRequest
+
+    account = AuthRegisterRequest(
+        email="operator@example.test",
+        password=secrets.token_hex(24),
+        display_alias="Intake team",
+    )
+    await mongo_manager.create_user(
+        user_id="student",
+        email=account.email,
+        password_hash=secrets.token_hex(32),
+        display_alias="Student",
+        role="student",
+    )
+    with pytest.raises(UserAlreadyExistsError):
+        await provision(account)
+    stored = await mongo_manager.get_user_by_email(account.email)
+    assert stored and stored["role"] == "student"
+    operator = account.model_copy(update={"email": "other@example.test"})
+    await provision(operator)
+    stored = await mongo_manager.get_user_by_email(operator.email)
+    assert stored and stored["role"] == "platform_admin"
+    assert stored["password_hash"].startswith("$argon2id$")
+    with pytest.raises(UserAlreadyExistsError):
+        await provision(operator)

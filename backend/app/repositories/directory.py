@@ -1,6 +1,7 @@
 """Initial editorial directory. Sources in docs/SOURCES.md. Never overwrite operator edits."""
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from pymongo import UpdateOne
 
 from app.schemas.network import Programme
 
@@ -95,6 +96,7 @@ async def prepare_directory(db: AsyncIOMotorDatabase) -> None:
     await db.intake.create_index("fingerprint", unique=True)
     await db.intake.create_index([("owner", 1), ("created_at", -1)])
     await db.intake.create_index([("kind", 1), ("created_at", -1), ("reference", 1)])
+    seeds = []
     for slug, title, goal, audience, format_name, summary, eligibility in DIRECTORY:
         item = Programme(
             slug=slug,
@@ -109,6 +111,5 @@ async def prepare_directory(db: AsyncIOMotorDatabase) -> None:
             intake="interest",
             version=1,
         )
-        await db.opportunities.update_one(
-            {"slug": slug}, {"$setOnInsert": item.model_dump()}, upsert=True
-        )
+        seeds.append(UpdateOne({"slug": slug}, {"$setOnInsert": item.model_dump()}, upsert=True))
+    await db.opportunities.bulk_write(seeds, ordered=True)

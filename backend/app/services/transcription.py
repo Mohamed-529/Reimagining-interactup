@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 import httpx
@@ -120,14 +122,35 @@ def validate_audio_upload(
             status_code=415,
         )
 
-    safe_name = (filename or "recording.webm").strip() or "recording.webm"
+    # Use only the inspected container type. Never forward potentially identifying filenames.
+    suffix = normalized_mime.split("/")[1]
+    suffix = {"wave": "wav", "x-wav": "wav", "mpeg": "mp3", "x-m4a": "m4a"}.get(suffix, suffix)
+    safe_name = f"recording.{suffix}"
     return ValidatedAudioArtifact(
         raw_bytes=raw_bytes,
         content_type=normalized_mime,
-        filename=safe_name[:120],
+        filename=safe_name,
         byte_length=len(raw_bytes),
         sha256_hex=hashlib.sha256(raw_bytes).hexdigest(),
     )
+
+
+MAX_ATTEMPTS = 3
+INITIAL_BACKOFF = 0.25
+
+
+async def _transcribe_request(post: Callable[[], Awaitable[httpx.Response]]) -> httpx.Response:
+    """Retry explicit gateway failures and pre-send connection errors only."""
+    for attempt in range(MAX_ATTEMPTS):
+        try:
+            response = await post()
+            if response.status_code not in (502, 503, 504) or attempt == MAX_ATTEMPTS - 1:
+                return response
+        except (httpx.ConnectTimeout, httpx.ConnectError):
+            if attempt == MAX_ATTEMPTS - 1:
+                raise
+        await asyncio.sleep(INITIAL_BACKOFF * 2**attempt)
+    raise TranscriptionUnavailableError("Transcription unavailable. Retry later.")
 
 
 class SpeechTranscriptionService:
@@ -141,17 +164,19 @@ class SpeechTranscriptionService:
         api_key = settings.openai_api_key.get_secret_value().strip()
         try:
             async with httpx.AsyncClient(timeout=settings.stt_timeout_seconds) as client:
-                resp = await client.post(
-                    "https://api.openai.com/v1/audio/transcriptions",
-                    headers={"Authorization": f"Bearer {api_key}"},
-                    data={"model": settings.openai_stt_model},
-                    files={
-                        "file": (
-                            artifact.filename,
-                            artifact.raw_bytes,
-                            artifact.content_type,
-                        )
-                    },
+                resp = await _transcribe_request(
+                    lambda: client.post(
+                        "https://api.openai.com/v1/audio/transcriptions",
+                        headers={"Authorization": f"Bearer {api_key}"},
+                        data={"model": settings.openai_stt_model},
+                        files={
+                            "file": (
+                                artifact.filename,
+                                artifact.raw_bytes,
+                                artifact.content_type,
+                            )
+                        },
+                    )
                 )
         except httpx.HTTPError as exc:
             raise TranscriptionUnavailableError(
@@ -184,18 +209,20 @@ class SpeechTranscriptionService:
         api_key = settings.deepgram_api_key.get_secret_value().strip()
         try:
             async with httpx.AsyncClient(timeout=settings.stt_timeout_seconds) as client:
-                resp = await client.post(
-                    "https://api.deepgram.com/v1/listen",
-                    params={
-                        "model": settings.deepgram_stt_model,
-                        "smart_format": "true",
-                        "filler_words": "true",
-                    },
-                    headers={
-                        "Authorization": f"Token {api_key}",
-                        "Content-Type": artifact.content_type,
-                    },
-                    content=artifact.raw_bytes,
+                resp = await _transcribe_request(
+                    lambda: client.post(
+                        "https://api.deepgram.com/v1/listen",
+                        params={
+                            "model": settings.deepgram_stt_model,
+                            "smart_format": "true",
+                            "filler_words": "true",
+                        },
+                        headers={
+                            "Authorization": f"Token {api_key}",
+                            "Content-Type": artifact.content_type,
+                        },
+                        content=artifact.raw_bytes,
+                    )
                 )
         except httpx.HTTPError as exc:
             raise TranscriptionUnavailableError(

@@ -313,7 +313,7 @@ async def upload_and_analyze_audio_session(
     cleaned_topic = topic.strip()
     if len(cleaned_topic) < 3:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Topic must be at least 3 non-whitespace characters.",
         )
     vault = await mongo_manager.get_student_vault(student_id=student_id, college_id=college_id)

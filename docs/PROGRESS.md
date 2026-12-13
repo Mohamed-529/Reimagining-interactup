@@ -19,3 +19,5 @@
 2026-12-13: Trust remediation promoted directly to main, commit `318426d`. Validation branch CI run `49057117101` succeeded across all 3 jobs before promotion. Scope: landing credential preview honesty, zero-state accuracy, unsourced impact-claim removal, trusted STT policy and defense-in-depth badge mint guard. Manual 360/768/1440 screenshots, real hosted MongoDB configuration and stakeholder-approved content remain open.
 
 Network backend milestone · 13 December 2026. Added typed catalogue, application, review and collaboration contracts. Local MongoDB 7.0.26, Ruff lint/format and 92 backend tests passed, including competing writes, reconnect, invalid transitions, throttling and applicant isolation. Browser integration follows. See DESIGN.md, SOURCES.md and ENGINEERING_DIRECTIVES.md.
+
+Operator and evidence milestone · 13 December 2026. Verified offline creation, duplicate refusal and zero account promotion. Added bounded speech-provider retries and neutral upload names. Ruff passed and all 96 backend tests passed against local MongoDB. Repeated the production-mode HTTPS and MongoDB restart exercise successfully.
