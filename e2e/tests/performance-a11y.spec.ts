@@ -105,9 +105,9 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Session Persistenc
       window.scrollTo({ top: 1500, behavior: 'auto' });
     });
     await page.waitForTimeout(160);
-    await page.getByRole('button',{name:'Industry',exact:true}).click();
+    await page.getByRole('button', { name: 'Industry', exact: true }).click();
     await page.waitForTimeout(160);
-    await page.getByRole('button',{name:'Competitions',exact:true}).click();
+    await page.getByRole('button', { name: 'Competitions', exact: true }).click();
     await page.waitForTimeout(160);
     await page.evaluate(() => {
       window.scrollTo({ top: 2400, behavior: 'auto' });
@@ -214,7 +214,7 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Session Persistenc
   test('passes WCAG 2.1 AA Axe-core across all 4 audience tabs and open Judge Inspector Drawer in /studio', async ({
     page,
   }) => {
-    await loginOperator(page,'/studio?debug=1');
+    await loginOperator(page, '/studio?debug=1');
     const audienceSection = page.locator('#audience-morph-section');
     const tabNames = ['Students', 'Colleges', 'Companies', 'Communities'] as const;
 

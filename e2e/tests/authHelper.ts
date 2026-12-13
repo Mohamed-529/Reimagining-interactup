@@ -30,13 +30,13 @@ export async function registerStudentAccount(
   return { email, password };
 }
 
-export async function loginOperator(page: Page, path='/admin') {
- const password=process.env['E2E_OPERATOR_PASSWORD'];
- if(!password)throw new Error('Test operator missing');
- await page.goto(path);
- await page.getByTestId('header-signin-btn').click();
- await page.getByTestId('auth-email-input').fill('operator@example.test');
- await page.getByTestId('auth-password-input').fill(password);
- await page.getByTestId('auth-submit-button').click();
- await expect(page.getByTestId('signed-in-alias')).toContainText('Test operator');
+export async function loginOperator(page: Page, path = '/admin') {
+  const password = process.env['E2E_OPERATOR_PASSWORD'];
+  if (!password) throw new Error('Test operator missing');
+  await page.goto(path);
+  await page.getByTestId('header-signin-btn').click();
+  await page.getByTestId('auth-email-input').fill('operator@example.test');
+  await page.getByTestId('auth-password-input').fill(password);
+  await page.getByTestId('auth-submit-button').click();
+  await expect(page.getByTestId('signed-in-alias')).toContainText('Test operator');
 }

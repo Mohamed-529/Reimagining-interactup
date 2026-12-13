@@ -20,8 +20,8 @@ import type {
   StudentPublicStateResponse,
 } from '../types/passport';
 
-const REQUEST_TIMEOUT_MS=15000;
-const AUDIO_TIMEOUT_MS=90000;
+const REQUEST_TIMEOUT_MS = 15000;
+const AUDIO_TIMEOUT_MS = 90000;
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
 const CSRF_COOKIE_NAME = 'interactup_csrf';
 const SESSION_HINT_KEY = 'interactup_session_hint';
@@ -102,7 +102,7 @@ async function parseErrorDetail(response: Response, path: string): Promise<strin
   try {
     const body = (await response.json()) as { detail?: unknown; hint?: unknown; error?: unknown };
     if (typeof body.detail === 'string' && body.detail.trim().length > 0) {
-      return typeof body.hint === 'string' ? body.detail+' '+body.hint : body.detail;
+      return typeof body.hint === 'string' ? body.detail + ' ' + body.hint : body.detail;
     }
     if (Array.isArray(body.detail) && body.detail.length > 0) {
       const first = body.detail[0] as { msg?: unknown };
@@ -213,10 +213,9 @@ export function fetchMyStudentState(): Promise<StudentPublicStateResponse> {
 }
 
 export function fetchMySpeakingSessions(limit = 10): Promise<SpeakerSessionListResponse> {
-  return requestJson<SpeakerSessionListResponse>(
-    `/api/v1/speaker-booth/sessions?limit=${String(limit)}`,
-    { method: 'GET' },
-  );
+  return requestJson<SpeakerSessionListResponse>(`/api/v1/speaker-booth/sessions?limit=${String(limit)}`, {
+    method: 'GET',
+  });
 }
 
 export function fetchMyAchievements(): Promise<StudentAchievementsResponse> {
@@ -226,10 +225,9 @@ export function fetchMyAchievements(): Promise<StudentAchievementsResponse> {
 }
 
 export function fetchMyActivities(limit = 15): Promise<StudentActivitiesResponse> {
-  return requestJson<StudentActivitiesResponse>(
-    `/api/v1/students/me/activities?limit=${String(limit)}`,
-    { method: 'GET' },
-  );
+  return requestJson<StudentActivitiesResponse>(`/api/v1/students/me/activities?limit=${String(limit)}`, {
+    method: 'GET',
+  });
 }
 
 export async function uploadAudioSpeakerSession(params: {
@@ -307,18 +305,14 @@ export function revokeGrowthPassport(passportId: string): Promise<PassportRevoke
   );
 }
 
-export function verifyGrowthPassport(
-  presentationToken: string,
-): Promise<PassportVerifyResponse> {
+export function verifyGrowthPassport(presentationToken: string): Promise<PassportVerifyResponse> {
   return requestJson<PassportVerifyResponse>('/api/v1/passport/verify', {
     method: 'POST',
     body: JSON.stringify({ presentation_token: presentationToken }),
   });
 }
 
-export function mintSpeakerBoothBadge(
-  payload: SpeakerBadgeMintRequest,
-): Promise<PublicPassportMintResponse> {
+export function mintSpeakerBoothBadge(payload: SpeakerBadgeMintRequest): Promise<PublicPassportMintResponse> {
   return requestJson<PublicPassportMintResponse>(
     '/api/v1/speaker-booth/mint-badge',
     {
@@ -361,7 +355,9 @@ export async function streamSpeakerDiagnostics(
     credentials: 'include',
     headers,
     body: JSON.stringify(payload),
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(AUDIO_TIMEOUT_MS)]) : AbortSignal.timeout(AUDIO_TIMEOUT_MS),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(AUDIO_TIMEOUT_MS)])
+      : AbortSignal.timeout(AUDIO_TIMEOUT_MS),
   };
 
   const response = await fetch(`${API_BASE_URL}/api/v1/speaker-booth/analyze-stream`, fetchInit);

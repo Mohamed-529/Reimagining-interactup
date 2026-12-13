@@ -210,3 +210,23 @@ test('3D labels stay readable and WebGL context loss restores the selection', as
   await expect(page.locator('.planar button')).toHaveCount(6);
   expect(errors).toEqual([]);
 });
+
+test('a slow route download keeps the footer below the first viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 823 });
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/assets/Explore-*.js', async (route) => {
+    await pending;
+    await route.continue();
+  });
+  try {
+    await page.goto('/explore', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('main .skeleton')).toBeVisible();
+    await expect(page.locator('footer')).not.toBeInViewport({ timeout: 1000 });
+  } finally {
+    release();
+  }
+  await expect(page.locator('.listing').first()).toBeVisible();
+});

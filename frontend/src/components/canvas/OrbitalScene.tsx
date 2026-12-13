@@ -74,13 +74,9 @@ function useOrbit(animate: boolean) {
 
   return { orbitGroupRef, coreRef, ringPoints, nodePositions };
 }
-function OrbitNodes({
-  selectedCircleId,
-  hoveredCircleId,
-  onSelectCircle,
-  onHoverCircle,
-  nodePositions,
-}: OrbitalRigProps & Pick<ReturnType<typeof useOrbit>, 'nodePositions'>) {
+type OrbitProps = OrbitalRigProps & Pick<ReturnType<typeof useOrbit>, 'nodePositions'>;
+function OrbitNodes(props: OrbitProps) {
+  const { selectedCircleId, hoveredCircleId, onSelectCircle, onHoverCircle, nodePositions } = props;
   const handleNodeClick =
     (circleId: CircleId) =>
     (event: ThreeEvent<MouseEvent>): void => {
@@ -88,48 +84,43 @@ function OrbitNodes({
       onSelectCircle(circleId);
     };
 
-  return (
-    <>
-      {' '}
-      {nodePositions.map(({ id, spec, position }) => {
-        const isSelected = id === selectedCircleId;
-        const isHovered = id === hoveredCircleId;
-        const scale = isSelected ? 1.32 : isHovered ? 1.18 : 1;
+  return nodePositions.map(({ id, spec, position }) => {
+    const isSelected = id === selectedCircleId;
+    const isHovered = id === hoveredCircleId;
+    const scale = isSelected ? 1.32 : isHovered ? 1.18 : 1;
 
-        return (
-          <group key={id} position={position}>
-            <mesh
-              scale={scale}
-              onClick={handleNodeClick(id)}
-              onPointerOver={(event) => {
-                event.stopPropagation();
-                document.body.style.cursor = 'pointer';
-                onHoverCircle(id);
-              }}
-              onPointerOut={() => {
-                document.body.style.cursor = 'auto';
-                onHoverCircle(null);
-              }}
-            >
-              <ProceduralGeometry kind={spec.geometryKind} />
-              <meshStandardMaterial
-                color={spec.accentHex}
-                emissive={spec.accentHex}
-                emissiveIntensity={isSelected ? 0.58 : isHovered ? 0.36 : 0.14}
-                roughness={0.25}
-                metalness={0.48}
-                flatShading
-              />
-            </mesh>
-            <mesh rotation={[Math.PI / 2, 0, 0]} visible={isSelected || isHovered}>
-              <torusGeometry args={[0.52, 0.022, 8, 32]} />
-              <meshBasicMaterial color={isSelected ? '#f4f6fa' : spec.accentHex} />
-            </mesh>
-          </group>
-        );
-      })}
-    </>
-  );
+    return (
+      <group key={id} position={position}>
+        <mesh
+          scale={scale}
+          onClick={handleNodeClick(id)}
+          onPointerOver={(event) => {
+            event.stopPropagation();
+            document.body.style.cursor = 'pointer';
+            onHoverCircle(id);
+          }}
+          onPointerOut={() => {
+            document.body.style.cursor = 'auto';
+            onHoverCircle(null);
+          }}
+        >
+          <ProceduralGeometry kind={spec.geometryKind} />
+          <meshStandardMaterial
+            color={spec.accentHex}
+            emissive={spec.accentHex}
+            emissiveIntensity={isSelected ? 0.58 : isHovered ? 0.36 : 0.14}
+            roughness={0.25}
+            metalness={0.48}
+            flatShading
+          />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]} visible={isSelected || isHovered}>
+          <torusGeometry args={[0.52, 0.022, 8, 32]} />
+          <meshBasicMaterial color={isSelected ? '#f4f6fa' : spec.accentHex} />
+        </mesh>
+      </group>
+    );
+  });
 }
 function OrbitalNexusRig(props: OrbitalRigProps) {
   const { coreColor } = props;

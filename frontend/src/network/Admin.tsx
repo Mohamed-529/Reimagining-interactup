@@ -16,7 +16,6 @@ function Decision({ item, reload }: { item: RecordItem; reload: () => void }) {
   }
   return (
     <>
-      {' '}
       {next && (
         <div className="actions">
           <label>
@@ -167,7 +166,6 @@ function EditorFields({ item }: { item: Programme | undefined }) {
   );
   return (
     <>
-      {' '}
       {text('title', 'Programme title')}
       <Slug item={item} />
       {select('goal', 'Goal', goals)}

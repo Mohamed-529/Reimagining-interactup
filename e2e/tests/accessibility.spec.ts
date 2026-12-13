@@ -16,10 +16,8 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     });
 
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(
-      'Where potential meets opportunity.',
-    );
-    await expect(page.getByRole('link',{name:'Explore opportunities',exact:true})).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Where potential meets opportunity.');
+    await expect(page.getByRole('link', { name: 'Explore opportunities', exact: true })).toBeVisible();
 
     // Hero must stay clutter-free: no inline auth form or embedded practice dashboard on `/`
     await expect(page.getByTestId('hero-auth-form')).toBeHidden();
@@ -46,9 +44,7 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     expect(consoleErrors).toEqual([]);
   });
 
-  test('supports full WAI-ARIA keyboard navigation across all 4 audience tabs in /studio', async ({
-    page,
-  }) => {
+  test('supports full WAI-ARIA keyboard navigation across all 4 audience tabs in /studio', async ({ page }) => {
     await page.goto('/studio');
 
     const audienceSection = page.locator('#audience-morph-section');
@@ -127,9 +123,9 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     await expect(page.locator('canvas')).toHaveCount(0);
-    await page.getByRole('link',{name:'The Living Network',exact:true}).click();
-    await expect(page.getByRole('button',{name:'Communication',exact:true})).toBeVisible();
-    await expect(page.getByRole('button',{name:'Explore in 3D'})).toHaveCount(0);
+    await page.getByRole('link', { name: 'The Living Network', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Communication', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Explore in 3D' })).toHaveCount(0);
 
     await page.goto('/studio');
     await expect(page.getByTestId('stage-motion-hud')).toHaveAttribute(
@@ -164,11 +160,11 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     await expect(page.getByTestId('auth-modal')).toBeHidden();
 
     await expect(page.getByTestId('judge-inspector-trigger')).toHaveCount(0);
-    for (const goal of ['Communication','Industry','Competitions']) {
-      const link = page.locator('.goals').getByRole('link',{name:goal,exact:true});
-      await expect(link).toHaveAttribute('href','/explore?goal='+goal);
+    for (const goal of ['Communication', 'Industry', 'Competitions']) {
+      const link = page.locator('.goals').getByRole('link', { name: goal, exact: true });
+      await expect(link).toHaveAttribute('href', '/explore?goal=' + goal);
       await link.click();
-      await expect(page.getByRole('combobox',{name:'Goal',exact:true})).toHaveValue(goal);
+      await expect(page.getByRole('combobox', { name: 'Goal', exact: true })).toHaveValue(goal);
       await expect(page.locator('.listing').first()).toContainText(goal);
       await page.goBack();
     }
@@ -181,13 +177,9 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     await page.getByTestId('landing-mic-check-btn').click();
 
     await expect(page.getByTestId('landing-passport-preview')).toBeVisible();
-    await expect(page.getByTestId('landing-passport-status')).toContainText(
-      'Preview only · Not verified',
-    );
+    await expect(page.getByTestId('landing-passport-status')).toContainText('Preview only · Not verified');
     await expect(page.getByTestId('landing-passport-preview')).toContainText('0 / 5 Joined');
-    await expect(page.getByTestId('landing-passport-preview')).toContainText(
-      'Not checked · Use live verifier',
-    );
+    await expect(page.getByTestId('landing-passport-preview')).toContainText('Not checked · Use live verifier');
 
     const landingAxe = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

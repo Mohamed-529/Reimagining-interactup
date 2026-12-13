@@ -25,6 +25,7 @@ body {
   background: var(--paper);
 }
 .public {
+  --mast-height: 84px;
   color-scheme: light;
   color: var(--ink);
   font: 400 1rem/1.55 var(--font-sans);
@@ -41,7 +42,8 @@ body {
   outline: none;
 }
 .public main {
-  min-height: 70vh;
+  /* Keep the footer out of the first paint while a route or its data loads. */
+  min-height: calc(100svh - var(--mast-height));
 }
 :where(.public a) {
   color: inherit;
@@ -133,7 +135,7 @@ body {
   justify-content: space-between;
 }
 .top {
-  height: 84px;
+  height: var(--mast-height);
 }
 .brand,
 .base a.brand {
@@ -826,8 +828,10 @@ body {
   .wrap {
     width: 91%;
   }
+  .public {
+    --mast-height: 72px;
+  }
   .top {
-    height: 72px;
     gap: 16px;
   }
   .menu {
@@ -901,12 +905,14 @@ body {
   }
 }
 @media (max-width: 760px) {
+  .public {
+    --mast-height: 68px;
+  }
   .wrap {
     width: calc(100% - 40px);
   }
   .top {
     gap: 8px;
-    height: 68px;
   }
   .brand,
   .base a.brand {

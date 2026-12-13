@@ -1,16 +1,20 @@
-# Progress ledger
+# Progress ledger · 13 December 2026
 
-| Phase | Status | Evidence |
+| Phase | Current state | Evidence |
 |---|---|---|
-| Governance | Implemented | AGENTS.md f40a7ee; MASTER_PLAN.md 6a9b797 |
-| 0 Baseline audit and trust fixes | Code fixes verified; visual and hosted deployment checks outstanding | BASELINE_AUDIT.md; commit 318426d validated by CI run 49057117101; T04 production fallback restrictions confirmed in source and tests |
-| 1 Product/design architecture | Planned | MASTER_PLAN.md |
-| 2 Public shell and discovery | Planned | |
-| 3 Business workflows | Planned | |
-| 4 Signature immersion | Planned | |
-| 5 Studio integration | Planned | |
-| 6 Release qualification | Planned | |
-| 7 Submission | Planned | |
+| Governance | Owner engineering directives added and linked from AGENTS.md | [Directives](ENGINEERING_DIRECTIVES.md), d580497 |
+| 0 · Baseline and trust | Source, baseline build and rendered views checked. Trust fixes retained | [Baseline](BASELINE_AUDIT.md), 318426d, 680a1d9 |
+| 1 · Design | Journey map, wireframes, visual rules and copy provenance recorded | [Design](DESIGN.md), 9eb1f31, [sources](SOURCES.md) |
+| 2 · Public experience | Shell, direct URLs, discovery, community, details and missing-page recovery verified locally | 84a6904 and [captures](RELEASE.md) |
+| 3 · Workflows | Database-backed interest, application, brief, publication, queues, roles, transitions and offline operator setup tested | d580497, 832a899, 84a6904 |
+| 4 · Immersion | Optional 3D and equivalent HTML route, keyboard and forced context loss verified | [3D capture](evidence/network-3d.webp), network.spec.ts |
+| 5 · Integration | Studio, sessions, genuine verifier, tamper and revocation regressions passed | speaker-booth, recruiter-verifier and right-wrong-inputs suites |
+| 6 · Qualification | Local checks passed, including restart. Hosted launch remains open | [Release and acceptance evidence](RELEASE.md), [operations](OPERATIONS.md) |
+| 7 · Submission | Walkthrough ready. No external submission or live deployment performed | [Script](DEMO.md) |
+
+Review brand, initiative and intake terms, privacy and retention with InteractUp. Configure staging, test hosted restoration and independent transcription with consent, verify real devices and assistive technology, then decide on launch. For the latest remote build check the [Actions history](https://github.com/Mohamed-529/Reimagining-interactup/actions).
+
+## Historical milestones
 
 2026-12-13: GitHub connector source inspection and historical CI job results verified. Local git clone failed DNS resolution. No new application tests or screenshots; no application code changed. Next: obtain runnable checkout with dependencies and browser, remediate T01–T03, investigate T04–T05, execute acceptance tests and record evidence before committing code. Stakeholder validation remains outstanding.
 
@@ -23,3 +27,5 @@ Network backend milestone · 13 December 2026. Added typed catalogue, applicatio
 Operator and evidence milestone · 13 December 2026. Verified offline creation, duplicate refusal and zero account promotion. Added bounded speech-provider retries and neutral upload names. Ruff passed and all 96 backend tests passed against local MongoDB. Repeated the production-mode HTTPS and MongoDB restart exercise successfully.
 
 Interface and browser milestone · 13 December 2026. Verified the public routes, 2D and optional 3D map, student application, collaboration and admin journeys, Studio and verifier. Reviewed 24 captures at four widths plus the WebGL and baseline views. Both TypeScript checks, ESLint, production build and all 26 Playwright tests passed locally with MongoDB. Entry JavaScript fell from 549.98 to 79.83 kB gzip. A deferred 953 kB graphics chunk still triggers a Vite warning.
+
+Release follow-up · 13 December 2026. A failing slow-loading regression reproduced mobile footer movement on Explore and Partners. Reserved the remaining viewport during loading, then remeasured CLS at zero in both samples. The last build passed both TypeScript checks, ESLint and all 27 Playwright tests. See the linked release report for test and performance limitations.

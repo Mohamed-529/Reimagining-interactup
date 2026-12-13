@@ -27,12 +27,12 @@ const Inspector = lazy(() =>
   import('./components/inspector/JudgeInspectorDrawer').then((m) => ({ default: m.JudgeInspectorDrawer })),
 );
 
+const SESSION_HISTORY_LIMIT = 10;
+type Achievements = Awaited<ReturnType<typeof fetchMyAchievements>>;
 function useProfile(student: boolean) {
   const [state, update] = useState<Awaited<ReturnType<typeof fetchMyStudentState>>>();
   const [sessions, setSessions] = useState<Awaited<ReturnType<typeof fetchMySpeakingSessions>>>();
-  const [achievements, setAchievements] = useState<Awaited<ReturnType<typeof fetchMyAchievements>> | null>(
-    null,
-  );
+  const [achievements, setAchievements] = useState<Achievements | null>(null);
   const [passportDirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const sequence = useRef(0);
@@ -44,7 +44,7 @@ function useProfile(student: boolean) {
       try {
         const [profile, history, badges] = await Promise.all([
           fetchMyStudentState(),
-          fetchMySpeakingSessions(10),
+          fetchMySpeakingSessions(SESSION_HISTORY_LIMIT),
           fetchMyAchievements(),
         ]);
         if (key !== sequence.current) return;
@@ -183,7 +183,6 @@ function Credentials({
     new URLSearchParams(location.search).get('debug') === '1' && member.user?.role === 'platform_admin';
   return (
     <>
-      {' '}
       <RecruiterVerifierPortal
         isAuthenticated={w.student}
         studentId={studentId}
