@@ -8,6 +8,7 @@ import { Loading, Missing, ErrorBox } from './network/UI';
 import type { Member } from './network/types';
 import './styles/network.css';
 
+const Workspace = lazy(() => import('./life/Workspace'));
 const Studio = lazy(() => import('./Studio'));
 const Partners = lazy(() => import('./network/Partners'));
 const Explore = lazy(() => import('./network/Explore'));
@@ -54,6 +55,8 @@ function Content({ member }: { member: Member }) {
       return <Ecosystem />;
     case '/account/applications':
       return <Journey {...member} />;
+    case '/workspace':
+      return <Workspace key={member.user?.user_id} {...member} />;
     case '/admin':
       return <Admin {...member} />;
     case '/verify':
@@ -89,7 +92,7 @@ export function App() {
             </Suspense>
           </PageBoundary>
         </main>
-        <Footer />
+        <Footer member={member} />
       </div>
       <AuthModal {...modal} />
     </>

@@ -264,6 +264,7 @@ export default function Admin(member: Member) {
         Manage submissions and programme publication.
       </Intro>
       <Gate member={member} admin>
+        <a className="link" href="/workspace">Programmes and notifications →</a>
         <div className="actions tabs">
           {sections.map((s) => (
             <button

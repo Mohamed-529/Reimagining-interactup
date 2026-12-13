@@ -30,6 +30,7 @@ export default function Journey(member: Member) {
         Track applications and expressions of interest in one place.
       </Intro>
       <Gate member={member}>
+        <a className="link" href="/workspace">Programmes and notifications →</a>
         <Records key={member.user?.user_id} />
         <a className="link" href="/studio">
           Speaking Studio & Growth Passport <Icon />

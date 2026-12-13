@@ -54,7 +54,13 @@ function Account({ member: { checking, user, signIn }, logout, busy }: Props) {
       <a
         className="alias"
         data-testid="signed-in-alias"
-        href={user.role === 'platform_admin' ? '/admin' : '/account/applications'}
+        href={
+          user.role === 'platform_admin'
+            ? '/admin'
+            : user.role === 'student'
+              ? '/account/applications'
+              : '/workspace'
+        }
       >
         {user.display_alias}
       </a>
@@ -111,15 +117,16 @@ export function Header(props: Props) {
     </header>
   );
 }
-export function Footer() {
+export function Footer({ member }: { member: Member }) {
   return (
     <footer className="base">
       <div className="wrap foot">
         <Brand />
         <nav aria-label="Member tools">
-          <a href="/account/applications">My Journey</a>
+          {member.user?.role === 'student' && <a href="/account/applications">My Journey</a>}
           <a href="/verify">Verify a credential</a>
-          <a href="/admin">Administration</a>
+          {member.user?.role === 'platform_admin' && <a href="/admin">Administration</a>}
+          {member.user && <a href="/workspace">Workspace</a>}
         </nav>
         <small>InteractUp NEXUS concept · AI-generated student illustration</small>
         <a href="https://www.interactup.in/">

@@ -15,6 +15,7 @@ const routes = {
   '/studio': ['Speaking Studio', 'Practise a pitch, join a circle or share a Growth Passport.'],
   '/verify': ['Credential verification', 'Check the signature and revocation status of a Growth Passport.'],
   '/account/applications': ['My Journey', 'Track the status of your applications and expressions of interest.'],
+  '/workspace': ['Workspace','Programme delivery, participation and partner updates.'],
   '/admin': [
     'Administrative workspace',
     'Manage listings and review incoming applications and collaboration briefs.',
