@@ -31,3 +31,22 @@ Interface and browser milestone · 13 December 2026. Verified the public routes,
 Release follow-up · 13 December 2026. A failing slow-loading regression reproduced mobile footer movement on Explore and Partners. Reserved the remaining viewport during loading, then remeasured CLS at zero in both samples. The last build passed both TypeScript checks, ESLint and all 27 Playwright tests. See the linked release report for test and performance limitations.
 
 Timing stability follow-up · 13 December 2026. Removed the delayed exit gap and opacity fade on Studio audience tab switches so the active tab always resolves to a full-contrast mounted tabpanel on the first visible frame, and refactored `AuthModal` to unmount on close with synchronous `useLayoutEffect` focus so reopening registration clears previous inputs without focus races. Verified locally with strict TypeScript, zero-warning ESLint, production Vite build, Ruff, 90 non-MongoDB backend tests (6 MongoDB integration tests run in CI), and 28 repeated Playwright/Axe passes at `--retries=0` covering first-visible-frame tab binding, blank registration reopen, and HTTP 409 duplicate-email assertions.
+
+## Lifecycle expansion · 13 December 2026
+
+Based on 2475817. Identity provisioning landed in 40c44ad, the shared MongoDB services and API in a1a6e0d and role-based workspaces in 83276ff. [API and deployment notes](LIFECYCLE.md) and [walkthrough](DEMO.md).
+
+| Phase | Integrated acceptance evidence |
+|---|---|
+| 1 · Identity | Operator-only partner creation, active grants and revocation. Tenant, role, concurrent grant, CSRF and throttle tests |
+| 2 · Workspace | Proposal, timeline, messages and verified historical linking. Original reference survives MongoDB and API process restarts |
+| 3 · Decisions | Review, endorsement, owner approval, draft, publish, apply, select and close. Competing writes produce one winner |
+| 4 · Delivery | Persistent fanout, read state, preference controls, lease recovery, unconfigured mail and simulated provider outage |
+| 5 · Outcomes | QR rotation, expiry, duplicate rejection, corrections, approval, feedback and record verification |
+| 6 · Impact | MongoDB cohort aggregates checked against an executed programme. Partner scope, invalid dates and visible counts tested |
+
+Local integrated gates for phases 1–6 passed on the combined tree. TypeScript in both projects, ESLint, Ruff lint and format, 101 Pytests on MongoDB 7, production build and 28 Chromium tests without retries. Axe checks include operator, partner, student and programme verification views. A separate TLS production-mode restart check retained the session, linked case and review timeline. Review captures at [375](evidence/partner-375.webp), [768](evidence/partner-768.webp) and [1440](evidence/partner-1440.webp).
+
+Lighthouse lab performance/accessibility on the compiled preview measured 100/100 for home mobile and desktop, 98/100 for signed-out workspace mobile. LCP was 1.58 s, 0.56 s and 2.22 s respectively, with zero CLS. Main JavaScript increased from 79.87 to 80.00 kB gzip. Workspace adds a lazy 5.08 kB gzip JS chunk. The existing 953 kB uncompressed 3D chunk still triggers Vite's size advisory.
+
+Creative review covers the linked timeline, register and outcome views alongside the preserved Living Network. Quality evidence is automated and visual, with no claim of exhaustive manual WCAG certification. Field performance, physical device scanning, live email, partner policy approval and independent product acceptance remain open.

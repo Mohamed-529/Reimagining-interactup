@@ -2,6 +2,8 @@
 
 A visitor can find a programme by goal without signing in. A student can submit an expression of interest or apply to a dated opening and track the decision. A college or company can propose a collaboration. Operators can publish opportunities and review both queues in the browser. Speaking Studio and Growth Passport remain available as member tools.
 
+[Partner workspace, onboarding and lifecycle API](docs/LIFECYCLE.md)
+
 [Visual tour](docs/RELEASE.md) · [Design](docs/DESIGN.md) · [Architecture and operations](docs/OPERATIONS.md) · [Demo script](docs/DEMO.md) · [Progress](docs/PROGRESS.md) · [Sources and permissions](docs/SOURCES.md)
 
 ![Redesigned InteractUp desktop homepage](docs/evidence/home-1440.webp)

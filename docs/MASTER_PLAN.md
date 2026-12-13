@@ -163,3 +163,7 @@ The owner added docs/ENGINEERING_DIRECTIVES.md. Include a 375px visual check, ty
 The homepage uses a light editorial composition with original illustrative artwork, with the procedural network available on /ecosystem. This avoids loading WebGL for basic discovery. The five-circle learning tool stays in /studio. The inspector is restricted to operators with an explicit debug query. Public goals use the catalogue's audience and goal tags. The seed entries accept expressions of interest only, subject to programme-owner review. New dated openings and status changes are maintained in /admin.
 
 See [architecture](OPERATIONS.md), [design](DESIGN.md), [release review](RELEASE.md), [sources](SOURCES.md) and [demo and pilot questions](DEMO.md). The repository deliverable includes deployment instructions. A real launch and submission have separate external prerequisites.
+
+## Lifecycle expansion follow-through
+
+The six-phase implementation and its release constraints are tracked in [progress](PROGRESS.md#lifecycle-expansion--13-december-2026). Review [authority, delivery and recovery](LIFECYCLE.md) before enabling real organisations.

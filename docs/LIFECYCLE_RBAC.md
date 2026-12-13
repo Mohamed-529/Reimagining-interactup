@@ -1,6 +1,6 @@
 # Lifecycle expansion — Phase 1 authorization contract
 
-Status: proposed implementation contract; source audit completed, code and tests pending. This is the new lifecycle expansion phase 1, not the original public redesign phase 1.
+Implementation and test references are in [partner operations](LIFECYCLE.md), backend/tests/test_life.py and e2e/tests/lifecycle.spec.ts. Real onboarding requires owner approval.
 
 ## Baseline
 core/auth.py recognizes student, college_admin, recruiter, platform_admin. Public registration always creates student accounts. Network routes restrict editorial and intake operations to platform_admin; public enquiries have no authenticated ownership. Preserve all existing boundaries.

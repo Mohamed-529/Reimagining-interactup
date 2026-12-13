@@ -27,3 +27,13 @@ Establish baselines and targets with InteractUp. The proposal adds no behavioura
 ## Disclosure
 
 The proposed visual identity and code were developed with AI assistance. The homepage uses an AI-generated illustration. Programme and project accounts are paraphrased from [public sources](SOURCES.md). The product uses React, TypeScript, Three.js through React Three Fiber, FastAPI, MongoDB and ES256 selective-disclosure credentials. Goal matching uses explicit tags. External transcription is optional for practice and required for genuine audio evidence. Verify current competition submission and disclosure rules before entering.
+
+## Partnership walkthrough
+
+Use three separate browser profiles on a private test database. [Provision the operator and owner](LIFECYCLE.md) and register a student. Open /workspace in each.
+
+1. As owner, propose a workshop. As operator, refresh cases, begin review and endorse. As owner, refresh and approve. Show the decision timeline.
+2. Draft and publish as operator. Use a deadline today or later and a session on a later UTC day. As student, apply in Explore. Accept in the operator workspace. Check My Journey and the notification inbox.
+3. At the session time, start delivery. The owner opens QR check-in. As the selected student, scan and confirm. Refresh the owner register, confirm attendance and approve completion. Close as operator and submit student feedback.
+4. Inspect the programme Growth Passport record, then filter outcomes to the enquiry date. Revoke the partner and refresh their existing session. The organisation disappears.
+5. For an accelerated walkthrough run the lifecycle Playwright test on its disposable database. Its test server advances the scheduled start clock. Never alter production dates to bypass the session gate.
