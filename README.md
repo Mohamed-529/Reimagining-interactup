@@ -115,7 +115,7 @@ npm test
 
 1. Push this repository to GitHub and create a new **Blueprint** service in Render pointing at the repo root (`render.yaml` is auto-detected).
 2. Configure the secret environment variables in Render Dashboard:
-   - `MONGODB_URI`: your MongoDB Atlas SRV connection string (or leave blank to use ephemeral memory in demo mode).
+   - `MONGODB_URI`: your MongoDB Atlas SRV connection string. Required when `ENVIRONMENT=production`; the service rejects in-memory fallback in production.
    - `CORS_ORIGINS`: your deployed Vercel frontend origin (e.g. `https://interactup-nexus-3d.vercel.app`) — wildcard `*` is rejected by Pydantic config validation.
    - `PUBLIC_FRONTEND_URL`: your deployed Vercel frontend URL.
    - `SD_JWT_ISSUER`: your Render backend base URL (e.g. `https://interactup-nexus-api.onrender.com`).
@@ -128,3 +128,16 @@ npm test
 2. Add the environment variable:
    - `VITE_API_BASE_URL=https://<your-render-service>.onrender.com`
 3. Deploy — `frontend/vercel.json` automatically configures SPA rewrites and strict security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Permissions-Policy: microphone=(self)`).
+
+
+### Trust and credential provenance
+
+In production and development, transcript-only guided practice and browser-provided transcripts
+without independent server transcription are **practice only**; they do not qualify for a
+verified streak, achievement, or speaker badge. A real credential needs uploaded audio
+processed through configured OpenAI Whisper or Deepgram STT, with an audio SHA-256 digest.
+`ENVIRONMENT=test` retains deterministic guided transcripts only for regression tests;
+these are not evidence of authentic speaking ability.
+
+The homepage Growth Passport card is illustrative and never declares a signature check
+successful. The live recruiter verifier performs actual signature and revocation checks.
