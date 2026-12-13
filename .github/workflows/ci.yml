@@ -2,7 +2,7 @@ name: CI Quality & Privacy Gates
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'validation/phase0-trust']
   pull_request:
     branches: [main]
 
