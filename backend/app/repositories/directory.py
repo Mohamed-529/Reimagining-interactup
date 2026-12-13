@@ -91,6 +91,9 @@ DIRECTORY = (
 
 
 async def prepare_directory(db: AsyncIOMotorDatabase) -> None:
+    from app.repositories.life import prepare
+
+    await prepare(db)
     await db.opportunities.create_index("slug", unique=True)
     await db.intake.create_index("reference", unique=True)
     await db.intake.create_index("fingerprint", unique=True)

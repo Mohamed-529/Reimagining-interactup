@@ -55,6 +55,8 @@ async def detail(slug: str) -> Programme:
 
 
 async def publish(item: Programme, user: AuthenticatedUser) -> Programme:
+    if item.slug.startswith("iu-"):
+        raise NetworkError(409, "reserved", "Reserved programme URL.", "Choose another slug.")
     if not item.version and item.status == "expired":
         raise NetworkError(
             409, "invalid_publication", "A new listing cannot start expired.", "Start with a draft."
@@ -78,10 +80,12 @@ def receipt(kind: Kind) -> Receipt:
     )
 
 
-async def store(case: Record, identity: str, user: AuthenticatedUser | None = None) -> None:
+async def store(
+    case: Record, identity: str, user: AuthenticatedUser | None = None, org: str | None = None
+) -> None:
     fingerprint = hashlib.sha256(identity.encode()).hexdigest()
     if not await repo.insert(
-        case, fingerprint, user.user_id if user else None, user.college_id if user else None
+        case, fingerprint, user.user_id if user else None, user.college_id if user else None, org
     ):
         raise NetworkError(
             409,
@@ -91,7 +95,9 @@ async def store(case: Record, identity: str, user: AuthenticatedUser | None = No
         )
 
 
-async def enquire(payload: Enquiry) -> Receipt:
+async def enquire(
+    payload: Enquiry, user: AuthenticatedUser | None = None, org: str | None = None
+) -> Receipt:
     ack = receipt("enquiry")
     fields = payload.model_dump(exclude={"website", "consent"})
     case = EnquiryCase(
@@ -101,11 +107,18 @@ async def enquire(payload: Enquiry) -> Receipt:
         history=[Audit(status=ack.status, at=ack.created_at)],
     )
     canonical = payload.model_dump_json(exclude={"website", "consent"})
-    await store(case, " ".join(canonical.casefold().split()))
+    await store(case, (org or "") + " ".join(canonical.casefold().split()), user, org)
     return ack
 
 
 async def apply(slug: str, payload: Application, user: AuthenticatedUser) -> Receipt:
+    if slug.startswith("iu-"):
+        from app.repositories import life as storage
+        from app.services import life
+
+        rows = await storage.linked(slug, applying=True)
+        if rows:
+            return await life.apply(rows[0], user, payload)
     item = await detail(slug)
     if item.intake == "information" or item.audience == "Professionals":
         raise NetworkError(

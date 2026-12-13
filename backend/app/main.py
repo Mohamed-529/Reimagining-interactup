@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Any
 
 from fastapi import FastAPI, Request, status
@@ -21,6 +22,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.api.routes.auth import router as auth_router
 from app.api.routes.colleges import router as colleges_router
 from app.api.routes.health import router as health_router
+from app.api.routes.life import router as life_router
 from app.api.routes.network import router as network_router
 from app.api.routes.passport import router as passport_router
 from app.api.routes.speaker_booth import router as speaker_booth_router
@@ -35,6 +37,7 @@ from app.db.mongodb import (
     mongo_manager,
 )
 from app.repositories.directory import prepare_directory
+from app.services.notifications import worker
 
 logger = logging.getLogger("app.http")
 
@@ -52,7 +55,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         if mongo_manager.is_connected:
             await prepare_directory(mongo_manager.database)
-        yield
+        task = asyncio.create_task(worker()) if mongo_manager.is_connected else None
+        try:
+            yield
+        finally:
+            if task:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
     finally:
         await mongo_manager.disconnect()
 
@@ -198,6 +208,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.include_router(colleges_router, prefix=api_prefix)
     app.include_router(health_router, prefix=api_prefix)
     app.include_router(network_router, prefix=api_prefix)
+    app.include_router(life_router, prefix=api_prefix)
     app.include_router(passport_router, prefix=api_prefix)
     app.include_router(speaker_booth_router, prefix=api_prefix)
     app.include_router(students_router, prefix=api_prefix)

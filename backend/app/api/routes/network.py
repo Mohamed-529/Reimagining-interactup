@@ -117,7 +117,10 @@ async def apply(request: Request, slug: Slug, payload: Application, user: Applic
 
 @router.get("/me/applications")
 async def my_applications(user: Student) -> list[Journey]:
-    return await repo.personal(user.user_id, user.college_id)
+    from app.services.life import journeys
+
+    rows = await repo.personal(user.user_id, user.college_id) + await journeys(user)
+    return sorted(rows, key=lambda x: x.created_at, reverse=True)
 
 
 @router.get("/admin/intake")
