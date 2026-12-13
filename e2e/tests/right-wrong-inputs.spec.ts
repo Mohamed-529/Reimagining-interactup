@@ -98,12 +98,38 @@ test.describe('InteractUp Nexus 3D — Bug Hunter E2E Right vs Wrong Inputs Matr
     await expect(page.getByTestId('recruiter-token-input')).toHaveValue('');
     await expect(page.getByTestId('verified-sd-jwt-output')).toBeHidden();
 
-    // WRONG 3: Duplicate registration with already-registered email returns 409 error
+    // WRONG 3: Reopening registration starts blank with immediate focus, and duplicate email returns 409
     await page.getByTestId('header-start-free-btn').click();
+    await expect(page.getByTestId('auth-modal')).toBeVisible();
+    const reopenedFirstFrame = await page.evaluate(() => {
+      const alias = document.querySelector<HTMLInputElement>('[data-testid="auth-alias-input"]');
+      const email = document.querySelector<HTMLInputElement>('[data-testid="auth-email-input"]');
+      const password = document.querySelector<HTMLInputElement>('[data-testid="auth-password-input"]');
+      return {
+        aliasValue: alias?.value ?? null,
+        emailValue: email?.value ?? null,
+        passwordValue: password?.value ?? null,
+        aliasFocused: alias !== null && document.activeElement === alias,
+      };
+    });
+    expect(reopenedFirstFrame).toEqual({
+      aliasValue: '',
+      emailValue: '',
+      passwordValue: '',
+      aliasFocused: true,
+    });
+
     await page.getByTestId('auth-alias-input').fill('Duplicate User');
     await page.getByTestId('auth-email-input').fill(creds.email);
     await page.getByTestId('auth-password-input').fill(creds.password);
+    const duplicateRegisterResponsePromise = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/v1/auth/register') &&
+        response.request().method() === 'POST',
+    );
     await page.getByTestId('auth-submit-button').click();
+    const duplicateRegisterResponse = await duplicateRegisterResponsePromise;
+    expect(duplicateRegisterResponse.status()).toBe(409);
     await expect(page.getByTestId('auth-error-message')).toContainText(/already exists/i, {
       timeout: 10_000,
     });

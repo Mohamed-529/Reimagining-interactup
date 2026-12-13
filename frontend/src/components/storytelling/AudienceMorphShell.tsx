@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useRef } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { AUDIENCE_ORDER, AUDIENCE_PROFILES } from '../../data/audiences';
 import type { AudienceId } from '../../types/passport';
 import { SpotlightCard } from '../ui/SpotlightCard';
@@ -84,7 +84,7 @@ export function AudienceMorphShell({
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
-                aria-controls={`audience-panel-${id}`}
+                aria-controls={isSelected ? `audience-panel-${id}` : undefined}
                 tabIndex={isSelected ? 0 : -1}
                 className="morph-tab"
                 onClick={() => {
@@ -98,8 +98,8 @@ export function AudienceMorphShell({
                   <motion.span
                     className="morph-tab-pill"
                     aria-hidden="true"
-                    initial={reducedMotion ? false : { opacity: 0.75, scale: 0.94 }}
-                    animate={{ opacity: 1, scale: 1 }}
+                    initial={reducedMotion ? false : { scale: 0.96 }}
+                    animate={{ scale: 1 }}
                     transition={
                       reducedMotion
                         ? { duration: 0 }
@@ -114,57 +114,54 @@ export function AudienceMorphShell({
         </div>
       </div>
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeProfile.id}
-          id={`audience-panel-${activeProfile.id}`}
-          role="tabpanel"
-          aria-labelledby={`audience-tab-${activeProfile.id}`}
-          tabIndex={0}
-          className="morph-panel-grid"
-          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
-          transition={panelTransition}
-        >
-          <div className="morph-narrative-col">
-            <span className="badge badge-cyan">{activeProfile.signalMetric}</span>
-            <h3 className="morph-panel-title">{activeProfile.heroHeadline}</h3>
-            <p className="morph-narrative-copy">{activeProfile.narrativeFocus}</p>
+      <motion.div
+        key={activeProfile.id}
+        id={`audience-panel-${activeProfile.id}`}
+        role="tabpanel"
+        aria-labelledby={`audience-tab-${activeProfile.id}`}
+        tabIndex={0}
+        className="morph-panel-grid"
+        initial={reducedMotion ? false : { y: 6 }}
+        animate={{ y: 0 }}
+        transition={panelTransition}
+      >
+        <div className="morph-narrative-col">
+          <span className="badge badge-cyan">{activeProfile.signalMetric}</span>
+          <h3 className="morph-panel-title">{activeProfile.heroHeadline}</h3>
+          <p className="morph-narrative-copy">{activeProfile.narrativeFocus}</p>
 
-            <div className="editorial-kpi-row" aria-label={`${activeProfile.label} impact metrics`}>
-              {activeProfile.kpis.map((kpi) => (
-                <div key={kpi.label} className="editorial-kpi-item">
-                  <span className="editorial-kpi-value">{kpi.value}</span>
-                  <span className="editorial-kpi-label">{kpi.label}</span>
-                  <p className="metric-detail">{kpi.detail}</p>
-                </div>
-              ))}
-            </div>
+          <div className="editorial-kpi-row" aria-label={`${activeProfile.label} impact metrics`}>
+            {activeProfile.kpis.map((kpi) => (
+              <div key={kpi.label} className="editorial-kpi-item">
+                <span className="editorial-kpi-value">{kpi.value}</span>
+                <span className="editorial-kpi-label">{kpi.label}</span>
+                <p className="metric-detail">{kpi.detail}</p>
+              </div>
+            ))}
           </div>
+        </div>
 
-          <SpotlightCard
-            className="morph-module-card"
-            spotlightColor={`${activeProfile.accentHex}26`}
-            disabled={reducedMotion}
-            ariaLabel={activeProfile.featuredModule.title}
-          >
-            <span className="morph-module-badge">{activeProfile.featuredModule.badge}</span>
-            <h3 className="morph-module-title">{activeProfile.featuredModule.title}</h3>
-            <p className="morph-module-summary">{activeProfile.featuredModule.summary}</p>
-            <ul className="morph-highlight-list">
-              {activeProfile.featuredModule.highlights.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-            <div className="morph-module-actions">
-              <a className="btn btn-primary" href={activeProfile.featuredModule.ctaHref}>
-                {activeProfile.featuredModule.ctaLabel}
-              </a>
-            </div>
-          </SpotlightCard>
-        </motion.div>
-      </AnimatePresence>
+        <SpotlightCard
+          className="morph-module-card"
+          spotlightColor={`${activeProfile.accentHex}26`}
+          disabled={reducedMotion}
+          ariaLabel={activeProfile.featuredModule.title}
+        >
+          <span className="morph-module-badge">{activeProfile.featuredModule.badge}</span>
+          <h3 className="morph-module-title">{activeProfile.featuredModule.title}</h3>
+          <p className="morph-module-summary">{activeProfile.featuredModule.summary}</p>
+          <ul className="morph-highlight-list">
+            {activeProfile.featuredModule.highlights.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <div className="morph-module-actions">
+            <a className="btn btn-primary" href={activeProfile.featuredModule.ctaHref}>
+              {activeProfile.featuredModule.ctaLabel}
+            </a>
+          </div>
+        </SpotlightCard>
+      </motion.div>
     </section>
   );
 }

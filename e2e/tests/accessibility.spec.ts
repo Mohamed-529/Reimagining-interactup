@@ -59,7 +59,40 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     const communitiesTab = audienceSection.getByRole('tab', { name: 'Communities' });
     const audiencePanel = audienceSection.getByRole('tabpanel');
 
+    const assertFirstFramePanelBinding = async (expectedTabId: string, expectedPanelId: string) => {
+      const state = await page.evaluate(() => {
+        const selected = document.querySelector('#audience-morph-section [role="tab"][aria-selected="true"]');
+        const controls = selected?.getAttribute('aria-controls') ?? null;
+        const panel = controls !== null ? document.getElementById(controls) : null;
+        return {
+          tabId: selected?.id ?? null,
+          controls,
+          panelExists: panel !== null,
+          panelRole: panel?.getAttribute('role') ?? null,
+          panelLabelledBy: panel?.getAttribute('aria-labelledby') ?? null,
+          panelOpacity: panel !== null ? window.getComputedStyle(panel).opacity : null,
+          danglingControls: Array.from(
+            document.querySelectorAll('#audience-morph-section [role="tab"][aria-controls]'),
+          ).filter((tab) => {
+            const target = tab.getAttribute('aria-controls');
+            return target === null || document.getElementById(target) === null;
+          }).length,
+        };
+      });
+
+      expect(state).toEqual({
+        tabId: expectedTabId,
+        controls: expectedPanelId,
+        panelExists: true,
+        panelRole: 'tabpanel',
+        panelLabelledBy: expectedTabId,
+        panelOpacity: '1',
+        danglingControls: 0,
+      });
+    };
+
     await expect(studentsTab).toHaveAttribute('aria-selected', 'true');
+    await assertFirstFramePanelBinding('audience-tab-students', 'audience-panel-students');
     await expect(audiencePanel).toContainText('30s AI Speaker Booth & Streak Arena');
 
     // Focus active tab and step forward with ArrowRight through all 4 lenses
@@ -67,16 +100,19 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     await page.keyboard.press('ArrowRight');
     await expect(collegesTab).toBeFocused();
     await expect(collegesTab).toHaveAttribute('aria-selected', 'true');
+    await assertFirstFramePanelBinding('audience-tab-colleges', 'audience-panel-colleges');
     await expect(audiencePanel).toContainText('Campus Circles & Participation Workspace');
 
     await page.keyboard.press('ArrowRight');
     await expect(companiesTab).toBeFocused();
     await expect(companiesTab).toHaveAttribute('aria-selected', 'true');
+    await assertFirstFramePanelBinding('audience-tab-companies', 'audience-panel-companies');
     await expect(audiencePanel).toContainText('SD-JWT Verified Talent Vault');
 
     await page.keyboard.press('ArrowRight');
     await expect(communitiesTab).toBeFocused();
     await expect(communitiesTab).toHaveAttribute('aria-selected', 'true');
+    await assertFirstFramePanelBinding('audience-tab-communities', 'audience-panel-communities');
     await expect(audiencePanel).toContainText('Wellness & Mind Nutrients Circles');
 
     // Verify Home / End / ArrowLeft navigation

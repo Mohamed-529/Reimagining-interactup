@@ -1,4 +1,12 @@
-import { type ReactNode, type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type SyntheticEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { trapDialogFocus } from '../../lib/focusTrap';
 import type { AuthLoginRequest, AuthRegisterRequest } from '../../types/passport';
 
@@ -15,8 +23,14 @@ interface AuthModalProps {
   readonly onLogin: (payload: AuthLoginRequest) => Promise<boolean>;
 }
 
-export function AuthModal({
-  isOpen,
+export function AuthModal(props: AuthModalProps): ReactNode {
+  if (!props.isOpen) {
+    return null;
+  }
+  return <AuthModalDialog {...props} />;
+}
+
+function AuthModalDialog({
   initialMode,
   authBusy,
   authError,
@@ -37,10 +51,17 @@ export function AuthModal({
     if (authBusy) {
       return;
     }
+    setDisplayAlias('');
+    setEmail('');
     setPassword('');
     onClearError();
     onClose();
   }, [authBusy, onClearError, onClose]);
+
+  const safeCloseRef = useRef<() => void>(handleSafeClose);
+  useEffect(() => {
+    safeCloseRef.current = handleSafeClose;
+  }, [handleSafeClose]);
 
   const handleSwitchMode = (nextMode: AuthModalMode): void => {
     if (authBusy || nextMode === authMode) {
@@ -53,29 +74,22 @@ export function AuthModal({
 
   useEffect(() => {
     setAuthMode(initialMode);
-    if (!isOpen) {
-      setPassword('');
-    }
-  }, [initialMode, isOpen]);
+  }, [initialMode]);
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
+  useLayoutEffect(() => {
     const previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const focusTimer = window.setTimeout(() => {
-      if (firstInputRef.current !== null) {
-        firstInputRef.current.focus();
-      } else {
-        closeButtonRef.current?.focus();
-      }
-    }, 20);
+
+    if (firstInputRef.current !== null) {
+      firstInputRef.current.focus();
+    } else {
+      closeButtonRef.current?.focus();
+    }
 
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        handleSafeClose();
+        safeCloseRef.current();
         return;
       }
       trapDialogFocus(dialogRef.current, event);
@@ -83,15 +97,12 @@ export function AuthModal({
     window.addEventListener('keydown', handleKeyDown);
 
     return () => {
-      window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', handleKeyDown);
-      previousFocus?.focus();
+      if (previousFocus !== null && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
     };
-  }, [isOpen, handleSafeClose]);
-
-  if (!isOpen) {
-    return null;
-  }
+  }, []);
 
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -102,6 +113,8 @@ export function AuthModal({
         password,
       }).then((succeeded) => {
         if (succeeded) {
+          setDisplayAlias('');
+          setEmail('');
           setPassword('');
           onClose();
         }
@@ -112,6 +125,8 @@ export function AuthModal({
         password,
       }).then((succeeded) => {
         if (succeeded) {
+          setDisplayAlias('');
+          setEmail('');
           setPassword('');
           onClose();
         }

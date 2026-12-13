@@ -216,15 +216,31 @@ test.describe('InteractUp Nexus 3D — Runtime FPS Profiling, Session Persistenc
   }) => {
     await loginOperator(page, '/studio?debug=1');
     const audienceSection = page.locator('#audience-morph-section');
-    const tabNames = ['Students', 'Colleges', 'Companies', 'Communities'] as const;
+    const audienceTabs = [
+      { name: 'Students', panelId: 'audience-panel-students' },
+      { name: 'Colleges', panelId: 'audience-panel-colleges' },
+      { name: 'Companies', panelId: 'audience-panel-companies' },
+      { name: 'Communities', panelId: 'audience-panel-communities' },
+    ] as const;
 
-    for (const tabName of tabNames) {
-      await audienceSection.getByRole('tab', { name: tabName }).click();
-      await expect(audienceSection.getByRole('tab', { name: tabName })).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
-      await expect(audienceSection.getByRole('tabpanel')).toHaveCSS('opacity', '1');
+    for (const { name: tabName, panelId } of audienceTabs) {
+      const tab = audienceSection.getByRole('tab', { name: tabName });
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await expect(tab).toHaveAttribute('aria-controls', panelId);
+
+      const firstVisibleFrame = await page.evaluate((expectedPanelId) => {
+        const panel = document.getElementById(expectedPanelId);
+        return {
+          mounted: panel !== null,
+          opacity: panel !== null ? window.getComputedStyle(panel).opacity : null,
+        };
+      }, panelId);
+      expect(firstVisibleFrame, `First visible frame on ${tabName} tab`).toEqual({
+        mounted: true,
+        opacity: '1',
+      });
+
       const audit = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
