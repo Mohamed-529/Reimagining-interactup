@@ -173,13 +173,13 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
           return <rect key={index} x={x} y={y} width="12" height={barHeight} rx="3" fill={fill} />;
         })}
         <text x="28" y="34" fill="#B7C3D6" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="11">
-          Live Cadence · 142 WPM
+          Illustrative · 142 WPM
         </text>
         <text x="242" y="34" fill="#34D399" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="11">
-          0 Filler Words
+          Example: 0 Fillers
         </text>
         <text x="28" y="164" fill="#93A2B8" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
-          Clarity Score: 96% · Confidence: 94/100
+          Example scores · Not a real session
         </text>
       </svg>
     );
@@ -210,7 +210,7 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
           Pause-on-Loss Protected
         </text>
         <text x="190" y="149" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="11">
-          42-Day Rung Held
+          Sample 42-Day Rung
         </text>
         <text x="28" y="36" fill="#B7C3D6" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="11">
           Streak Ladder · Zero-Reset Shield
@@ -248,7 +248,7 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
           Fluency
         </text>
         <text x="28" y="32" fill="#B7C3D6" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
-          Delhi University Immersion · 400+ Cases
+          Campus Circles · Concept Illustration
         </text>
       </svg>
     );
@@ -272,10 +272,10 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
         Tier: Keynote
       </text>
       <text x="38" y="114" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
-        Streak: 42 days
+        Example: 42 days
       </text>
       <text x="38" y="136" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
-        Appreciation: 1,280
+        Example: 1,280 pts
       </text>
 
       <rect x="188" y="46" width="146" height="114" rx="8" fill="#10141C" stroke="#FB7185" />
@@ -292,7 +292,7 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
         Email: Hidden
       </text>
       <text x="28" y="32" fill="#B7C3D6" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
-        Verified Growth Passport · Privacy Guaranteed
+        Illustrative Passport · Not Verified
       </text>
     </svg>
   );
