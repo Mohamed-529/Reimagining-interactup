@@ -44,6 +44,7 @@ from app.schemas.passport import (
     SpeakerSessionListResponse,
 )
 from app.services.evidence_verifier import (
+    enforce_trusted_audio_evidence,
     evaluate_newly_eligible_achievements,
     evaluate_session_evidence,
 )
@@ -163,12 +164,16 @@ async def _persist_verified_session_and_achievements(
     audio_sha256: str | None = None,
     audio_mime_type: str | None = None,
     audio_bytes: int | None = None,
+    environment: str,
 ) -> tuple[dict[str, Any], list[str]]:
     """Run deterministic speech + evidence checks, persist session, activity & achievements."""
     analysis = analyze_speech(transcript=transcript, elapsed_seconds=duration_seconds)
-    evaluation = evaluate_session_evidence(
-        analysis=analysis,
-        duration_seconds=duration_seconds,
+    evaluation = enforce_trusted_audio_evidence(
+        evaluate_session_evidence(analysis=analysis, duration_seconds=duration_seconds),
+        environment=environment,
+        input_mode=input_mode,
+        stt_provider=stt_provider,
+        audio_sha256=audio_sha256,
     )
 
     saved_session = await mongo_manager.record_speaker_session(
@@ -353,6 +358,7 @@ async def upload_and_analyze_audio_session(
         audio_sha256=transcription.audio_sha256,
         audio_mime_type=transcription.audio_mime_type,
         audio_bytes=transcription.audio_bytes,
+        environment=settings.environment,
     )
     return _to_session_detail_response(saved_session, newly_earned=newly_earned)
 
@@ -451,6 +457,7 @@ async def analyze_speech_stream(
                     input_mode="transcript_practice",
                     stt_provider="guided_transcript",
                     latency_ms=latency_ms,
+                    environment=_resolve_settings(request).environment,
                 )
                 persisted_session_id = str(saved_session["session_id"])
                 evidence_status = saved_session["evidence_status"]
@@ -548,6 +555,16 @@ async def mint_speaker_booth_badge(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Verified speaking session not found.",
+        )
+
+    if _resolve_settings(request).environment != "test" and (
+        session_doc.get("input_mode") != "audio_upload"
+        or session_doc.get("stt_provider") not in {"openai_whisper", "deepgram"}
+        or not session_doc.get("audio_sha256")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Independent server-side audio transcription is required for a verified badge.",
         )
 
     if not bool(session_doc.get("qualifies_for_passport", False)):
