@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode } from 'react';
 
 interface LandingPassportPreviewProps {
   readonly studentName: string;
@@ -13,8 +13,6 @@ export function LandingPassportPreview({
   joinedCirclesCount,
   onOpenStudio,
 }: LandingPassportPreviewProps): ReactNode {
-  const [previewVerified, setPreviewVerified] = useState<boolean>(false);
-
   return (
     <section
       id="passport-preview-section"
@@ -24,14 +22,14 @@ export function LandingPassportPreview({
     >
       <div className="container landing-passport-grid">
         <div className="landing-passport-editorial">
-          <span className="preview-kicker">VERIFY CANDIDATE PASSPORT</span>
+          <span className="preview-kicker">GROWTH PASSPORT · ILLUSTRATIVE PREVIEW</span>
           <h2 id="passport-preview-heading" className="preview-editorial-heading">
-            Authentic proof for hiring teams. Complete privacy for learners.
+            Share your milestones without sharing your private practice notes.
           </h2>
           <p className="preview-editorial-copy">
-            Every Growth Passport reveals only verified speaking milestones—fluency tier, streak
-            consistency, and earned circles—while practice mistakes, coaching notes, and personal
-            contact details remain strictly sealed inside the student vault.
+            This is a layout preview, not a verified credential. Only the live verifier checks
+            a real passport signature and revocation status. Private coaching notes and contact
+            details are excluded from approved public presentations.
           </p>
           <div className="landing-passport-ctas">
             <button
@@ -39,57 +37,50 @@ export function LandingPassportPreview({
               className="btn-cinematic-primary"
               data-testid="landing-verify-preview-btn"
               onClick={() => {
-                setPreviewVerified(true);
+                onOpenStudio('#recruiter-portal-section');
               }}
             >
-              {previewVerified ? 'Credential Verified Authentic' : 'Preview Instant Verification'}
+              Open Real Credential Verifier
             </button>
             <button
               type="button"
               className="btn-cinematic-ghost"
               data-testid="passport-open-studio-btn"
               onClick={() => {
-                onOpenStudio('#recruiter-portal-section');
+                onOpenStudio('#speaker-booth-section');
               }}
             >
-              Open Full Verifier in Studio &rarr;
+              Explore Speaking Studio &rarr;
             </button>
           </div>
         </div>
 
-        <div className="landing-passport-card" aria-label="Growth Passport selective disclosure preview">
+        <div className="landing-passport-card" aria-label="Illustrative Growth Passport selective disclosure layout">
           <div className="landing-passport-card-top">
             <div>
-              <span className="passport-card-eyebrow">GROWTH PASSPORT PREVIEW</span>
+              <span className="passport-card-eyebrow">PASSPORT LAYOUT · NOT A CREDENTIAL</span>
               <h3 className="passport-card-holder">{studentName}</h3>
             </div>
-            <span
-              className={`badge ${previewVerified ? 'badge-verified' : 'badge-cyan'}`}
-              data-testid="landing-passport-status"
-            >
-              {previewVerified ? 'Verified Authentic' : 'Selective Disclosure'}
+            <span className="badge badge-cyan" data-testid="landing-passport-status">
+              Preview only · Not verified
             </span>
           </div>
 
           <div className="landing-passport-columns">
             <div className="landing-passport-col">
-              <span className="passport-col-label">Shared Publicly</span>
+              <span className="passport-col-label">Potentially Shareable</span>
               <dl className="passport-mini-dl">
                 <div>
                   <dt>Speaking Streak</dt>
-                  <dd>{streakCount > 0 ? `${String(streakCount)} Verified Days` : 'Pause-on-Loss Ready'}</dd>
+                  <dd>{String(streakCount)} recorded days</dd>
                 </div>
                 <div>
                   <dt>Active Circles</dt>
-                  <dd>
-                    {joinedCirclesCount > 0
-                      ? `${String(joinedCirclesCount)} / 5 Joined`
-                      : 'Fluency · Startup Launchpad'}
-                  </dd>
+                  <dd>{String(joinedCirclesCount)} / 5 Joined</dd>
                 </div>
                 <div>
                   <dt>Authenticity</dt>
-                  <dd>{previewVerified ? 'Signature Intact · Active' : 'Tamper & Revocation Safe'}</dd>
+                  <dd>Not checked · Use live verifier</dd>
                 </div>
               </dl>
             </div>
@@ -99,15 +90,15 @@ export function LandingPassportPreview({
               <dl className="passport-mini-dl">
                 <div>
                   <dt>Practice Demerits</dt>
-                  <dd className="sealed-value">Hidden · Never Shared</dd>
+                  <dd className="sealed-value">Not shared</dd>
                 </div>
                 <div>
                   <dt>Coaching Notes</dt>
-                  <dd className="sealed-value">Hidden · Never Shared</dd>
+                  <dd className="sealed-value">Not shared</dd>
                 </div>
                 <div>
                   <dt>Personal Email</dt>
-                  <dd className="sealed-value">Hidden · Never Shared</dd>
+                  <dd className="sealed-value">Not shared</dd>
                 </div>
               </dl>
             </div>
