@@ -127,6 +127,7 @@
   margin-bottom: 24px;
 }
 .results {
+  position: relative;
   min-height: 40vh;
 }
 .entry {
@@ -739,7 +740,6 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .enter,
-  .entry,
   .booth-hud-col[data-state='analyzed'],
   .auth-modal-form,
   .brief-track + span + h2,

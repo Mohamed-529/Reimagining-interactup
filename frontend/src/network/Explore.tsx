@@ -1,16 +1,40 @@
-import { motion, useReducedMotion } from 'framer-motion';
-import { useEffect, useState } from 'react';
+import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useEffect, useState, useRef, useLayoutEffect } from 'react';
 import { metadata } from '../hooks/useRoutePath';
 import { goals, audiences, type Receipt, type Programme, type Member, type Application } from './types';
 import { confirmed, reasons, useCatalogue, useData, useWrite } from './data';
 import { useFilters } from './filters';
 import { Icon, Empty, Intro, Loading, ErrorBox, Gate, Consent, Submit, Missing } from './UI';
 
-function Listing({ item }: Readonly<{ item: Programme }>) {
+// Keep the catalogue independent of the Studio animation bundle. Measure relative
+// to the list so document scrolling never moves a result.
+function useListingPosition(index: number) {
+  const row = useRef<HTMLDivElement>(null);
+  const previous = useRef(0);
   const reduced = useReducedMotion();
+  useLayoutEffect(() => {
+    const element = row.current;
+    if (!element) return;
+    const y = element.offsetTop;
+    const delta = previous.current - y;
+    previous.current = y;
+    if (reduced || !delta) return;
+    const offset = Math.sign(delta) * Math.min(48, Math.abs(delta));
+    const move = element.animate(
+      [{ transform: 'translateY(' + String(offset) + 'px)' }, { transform: 'translateY(0)' }],
+      { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' },
+    );
+    return () => {
+      move.cancel();
+    };
+  }, [index, reduced]);
+  return row;
+}
+function Listing({ item, index }: Readonly<{ item: Programme; index: number }>) {
+  const row = useListingPosition(index);
   const intakeLabel = item.intake === 'interest' ? 'Expression of interest' : 'Programme information';
   return (
-    <motion.div className="entry" layout={reduced ? false : 'position'} transition={{ duration: 0.28 }}>
+    <div className="entry" ref={row}>
       <a className="listing" href={'/explore/' + item.slug}>
         <div>
           <span className="kicker">
@@ -35,7 +59,7 @@ function Listing({ item }: Readonly<{ item: Programme }>) {
           </strong>
         </div>
       </details>
-    </motion.div>
+    </div>
   );
 }
 function Filters({ goal, search, audience, update }: Readonly<ReturnType<typeof useFilters>>) {
@@ -119,8 +143,8 @@ function Directory() {
             {selected ? ' for ' + selected : ''}
           </p>
           <div className="results">
-            {visible.map((item) => (
-              <Listing key={item.slug} item={item} />
+            {visible.map((item, index) => (
+              <Listing key={item.slug} index={index} item={item} />
             ))}
           </div>
           {!visible.length &&
