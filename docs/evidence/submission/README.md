@@ -1,5 +1,7 @@
 # InteractUp Hackathon Submission v1.0
 
+This page archives the earlier submission cut. The current submission is the [live product demonstration](../live-product-demo.md).
+
 The original silent master is 5:00 at 1920 × 1080 and 30 fps. The MP4 is 14,883,237 bytes. All 9,000 frames decoded successfully. The two raw GitHub downloads were compared byte-for-byte with the originals.
 
 - [Download the master MP4](https://raw.githubusercontent.com/Mohamed-529/Reimagining-interactup/2abdcb3a893fb9b58ca7e7e2db43a444539c186b/submission/InteractUp-Master-5min.mp4)
