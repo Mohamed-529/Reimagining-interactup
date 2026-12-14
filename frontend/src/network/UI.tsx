@@ -18,7 +18,7 @@ const paths = {
   network:
     'M8 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM22 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM8 19a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM8 6l8 5m0 2-8 5M5 8v8',
 };
-export function Icon({ name = 'arrow', size = 20 }: { name?: keyof typeof paths; size?: number }) {
+export function Icon({ name = 'arrow', size = 20 }: Readonly<{ name?: keyof typeof paths; size?: number }>) {
   return (
     <svg
       aria-hidden="true"
@@ -35,7 +35,11 @@ export function Icon({ name = 'arrow', size = 20 }: { name?: keyof typeof paths;
     </svg>
   );
 }
-export function Intro({ label, title, children }: { label: string; title: ReactNode; children: ReactNode }) {
+export function Intro({
+  label,
+  title,
+  children,
+}: Readonly<{ label: string; title: ReactNode; children: ReactNode }>) {
   return (
     <header className="intro">
       <span className="kicker">{label}</span>
@@ -44,7 +48,7 @@ export function Intro({ label, title, children }: { label: string; title: ReactN
     </header>
   );
 }
-export function Loading({ rows = 3 }: { rows?: number }) {
+export function Loading({ rows = 3 }: Readonly<{ rows?: number }>) {
   return (
     <div role="status" className="skeleton">
       <span className="sr-only">Loading content…</span>
@@ -54,7 +58,7 @@ export function Loading({ rows = 3 }: { rows?: number }) {
     </div>
   );
 }
-export function ErrorBox({ message, retry }: { message: string; retry: () => void }) {
+export function ErrorBox({ message, retry }: Readonly<{ message: string; retry: () => void }>) {
   return (
     <div className="failure" role="alert">
       {message}{' '}
@@ -68,11 +72,11 @@ export function Empty({
   children,
   href = '/explore',
   label = 'Explore opportunities',
-}: {
+}: Readonly<{
   children: ReactNode;
   href?: string;
   label?: string;
-}) {
+}>) {
   return (
     <div className="empty">
       <p>{children}</p>
@@ -98,11 +102,11 @@ export function Gate({
   member,
   admin = false,
   children,
-}: {
+}: Readonly<{
   member: Member;
   admin?: boolean;
   children: ReactNode;
-}) {
+}>) {
   if (member.checking) return <Loading rows={2} />;
   if (!member.user)
     return (
@@ -121,9 +125,9 @@ export function Gate({
         {admin ? 'Platform administrator' : 'Student'} access required. Switch accounts to continue.
       </Empty>
     );
-  return children;
+  return <>{children}</>;
 }
-export function Consent({ children }: { children: ReactNode }) {
+export function Consent({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <>
       <input hidden aria-hidden="true" name="website" autoComplete="off" tabIndex={-1} />
@@ -134,7 +138,8 @@ export function Consent({ children }: { children: ReactNode }) {
     </>
   );
 }
-export function Submit({ busy, error, label }: { busy: boolean; error: string; label: string }) {
+export function Submit({ busy, error, label }: Readonly<{ busy: boolean; error: string; label: string }>) {
+  const action = error ? 'Retry' : label;
   return (
     <>
       {error && (
@@ -143,7 +148,7 @@ export function Submit({ busy, error, label }: { busy: boolean; error: string; l
         </p>
       )}
       <button type="submit" disabled={busy} className="action">
-        {busy ? 'Sending…' : error ? 'Retry' : label} <Icon />
+        {busy ? 'Sending…' : action} <Icon />
       </button>
     </>
   );

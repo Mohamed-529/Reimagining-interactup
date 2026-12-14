@@ -106,16 +106,15 @@ function Featured() {
           View all <Icon />
         </a>
       </header>
-      {error ? (
-        <ErrorBox message={error} retry={retry} />
-      ) : !data ? (
-        <Loading />
-      ) : data.length === 0 ? (
+      {error && <ErrorBox message={error} retry={retry} />}
+      {!error && !data && <Loading />}
+      {!error && data && data.length === 0 && (
         <Empty href="/impact" label="Meet the community">
           No initiatives are published today.
         </Empty>
-      ) : (
-        data.slice(0, 3).map((item, i) => (
+      )}
+      {!error &&
+        data?.slice(0, 3).map((item, i) => (
           <a key={item.slug} className="feature" href={'/explore/' + item.slug}>
             <span className="kicker">
               0{String(i + 1)} / {item.goal}
@@ -126,8 +125,7 @@ function Featured() {
             </span>
             <Icon name="up" size={26} />
           </a>
-        ))
-      )}
+        ))}
     </section>
   );
 }

@@ -7,7 +7,7 @@ import { Cases } from './Cases';
 import { Award, Impact, Inbox, Tickets } from './Outcomes';
 import type { Person, Org } from './types';
 import './life.css';
-function Team({ org, admin, reload }: { org: string; admin: boolean; reload: Refresh }) {
+function Team({ org, admin, reload }: Readonly<{ org: string; admin: boolean; reload: Refresh }>) {
   return (
     <details>
       <summary>Membership and access</summary>
@@ -48,7 +48,7 @@ function Team({ org, admin, reload }: { org: string; admin: boolean; reload: Ref
     </details>
   );
 }
-function Directory({ admin, rows, reload }: { admin: boolean; rows: Org[]; reload: Refresh }) {
+function Directory({ admin, rows, reload }: Readonly<{ admin: boolean; rows: Org[]; reload: Refresh }>) {
   const [selected, select] = useState('');
   const [stats, refresh] = useState(0);
   const [revision, bump] = useState(0);
@@ -131,49 +131,53 @@ function Directory({ admin, rows, reload }: { admin: boolean; rows: Org[]; reloa
     </div>
   );
 }
-export default function Workspace({ checking, user, signIn }: Member) {
+function Dashboard({ checking, user, signIn }: Readonly<Member>) {
+  if (checking) return <Loading />;
+  if (!user)
+    return (
+      <button
+        className="action"
+        onClick={() => {
+          signIn('login');
+        }}
+      >
+        Sign in to continue
+      </button>
+    );
+  const admin = user.role === 'platform_admin';
+  if (admin || user.role === 'partner')
+    return (
+      <Load<Org[]> path="organizations">
+        {(rows, reload) => <Directory admin={admin} rows={rows} reload={reload} />}
+      </Load>
+    );
+  return (
+    <div className="desk">
+      {user.role === 'student' && <Tickets />}
+      <Inbox />
+    </div>
+  );
+}
+export default function Workspace(member: Readonly<Member>) {
   const code = new URLSearchParams(location.search).get('certificate');
-  const admin = user?.role === 'platform_admin';
+  const admin = member.user?.role === 'platform_admin';
+  const title = member.user?.role === 'partner' ? 'Partner workspace' : 'My workspace';
   return (
     <div className="wrap page life">
-      <Intro
-        label={code ? 'Growth Passport' : admin ? 'Administration' : 'Workspace'}
-        title={
-          code
-            ? 'Programme record'
-            : admin
-              ? 'Partnerships'
-              : user?.role === 'partner'
-                ? 'Partner workspace'
-                : 'My workspace'
-        }
-      >
-        {code
-          ? 'Verify attendance and organiser approval.'
-          : 'Follow programme decisions, attendance and updates.'}
-      </Intro>
       {code ? (
-        <Award code={code} />
-      ) : checking ? (
-        <Loading />
-      ) : !user ? (
-        <button
-          className="action"
-          onClick={() => {
-            signIn('login');
-          }}
-        >
-          Sign in to continue
-        </button>
-      ) : admin || user.role === 'partner' ? (
-        <Load<Org[]> path="organizations">
-          {(rows, reload) => <Directory admin={admin} rows={rows} reload={reload} />}
-        </Load>
+        <>
+          <Intro label="Growth Passport" title="Programme record">
+            Verify attendance and organiser approval.
+          </Intro>
+          <Award code={code} />
+        </>
       ) : (
-        <div className="desk">
-          {user.role === 'student' && <Tickets />}
-          <Inbox />
-        </div>
+        <>
+          <Intro label={admin ? 'Administration' : 'Workspace'} title={admin ? 'Partnerships' : title}>
+            Follow programme decisions, attendance and updates.
+          </Intro>
+          <Dashboard {...member} />
+        </>
       )}
     </div>
   );

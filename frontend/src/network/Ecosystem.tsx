@@ -16,10 +16,10 @@ class SafeView extends Component<{ children: ReactNode; fallback: ReactNode }> {
     return { failed: true };
   }
   override render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
+    return <>{this.state.failed ? this.props.fallback : this.props.children}</>;
   }
 }
-function Planar({ active, select }: MapProps) {
+function Planar({ active, select }: Readonly<MapProps>) {
   return (
     <div className="planar">
       <svg viewBox="0 0 500 420" fill="none" aria-hidden="true">
@@ -56,7 +56,7 @@ function Planar({ active, select }: MapProps) {
     </div>
   );
 }
-function Map(props: MapProps) {
+function InterestMap(props: Readonly<MapProps>) {
   const { shouldAnimate3D } = useBatteryAdaptiveMotion();
   const [capable, setCapable] = useState(false);
   const [spatial, setSpatial] = useState(false);
@@ -102,7 +102,7 @@ function Map(props: MapProps) {
     </div>
   );
 }
-function Matches({ goal }: { goal: Goal }) {
+function Matches({ goal }: Readonly<{ goal: Goal }>) {
   const { data, error, retry } = useCatalogue();
   const items = data?.filter((row) => row.goal === goal);
   return (
@@ -110,20 +110,20 @@ function Matches({ goal }: { goal: Goal }) {
       <span className="kicker">Your next move</span>
       <h2>{goal}</h2>
       <p>{reasons[goal]}</p>
-      {error ? (
-        <ErrorBox message={error} retry={retry} />
-      ) : !items ? (
-        <Loading rows={1} />
-      ) : items.length ? (
-        items.map((row) => (
-          <a key={row.slug} href={'/explore/' + row.slug} className="edit">
-            {row.title}
-            <Icon name="up" />
-          </a>
-        ))
-      ) : (
-        <p>No current listings for this interest.</p>
-      )}
+      {error && <ErrorBox message={error} retry={retry} />}
+      {!error && !items && <Loading rows={1} />}
+      {!error &&
+        items &&
+        (items.length ? (
+          items.map((row) => (
+            <a key={row.slug} href={'/explore/' + row.slug} className="edit">
+              {row.title}
+              <Icon name="up" />
+            </a>
+          ))
+        ) : (
+          <p>No current listings for this interest.</p>
+        ))}
       <a className="link" href="/explore">
         All opportunities <Icon />
       </a>
@@ -145,7 +145,7 @@ export default function Ecosystem() {
         Select a goal to find an initiative, or choose Partners to connect your organisation.
       </Intro>
       <section className="split atlas">
-        <Map active={goal} select={select} />
+        <InterestMap active={goal} select={select} />
         <Matches goal={goal} />
       </section>
     </div>

@@ -6,10 +6,10 @@ interface LoadProps<T> {
   path: string;
   children: (data: T, reload: () => void) => ReactNode;
 }
-export function Load<T>({ path, children }: LoadProps<T>) {
+export function Load<T>({ path, children }: Readonly<LoadProps<T>>) {
   const { data, error, retry } = useData<T>('/life/' + path);
   if (error) return <ErrorBox message={error} retry={retry} />;
-  return data ? children(data, retry) : <Loading />;
+  return data ? <>{children(data, retry)}</> : <Loading />;
 }
 export type Refresh = () => void;
 interface Props {
@@ -19,7 +19,7 @@ interface Props {
   done?: (result: Result) => void;
   children?: ReactNode;
 }
-export function Write({ path, label, body, done, children }: Props) {
+export function Write({ path, label, body, done, children }: Readonly<Props>) {
   const { busy, error, result, send } = useWrite<Result>();
   return (
     <form
@@ -45,26 +45,28 @@ export function Field({
   min = 2,
   initial,
   options,
-}: {
+}: Readonly<{
   name: string;
   label: string;
   type?: string;
   min?: number;
   initial?: string | undefined;
   options?: readonly string[];
-}) {
+}>) {
   return (
     <label>
       {label}
-      {options ? (
+      {options && (
         <select name={name} defaultValue={initial}>
           {options.map((o) => (
             <option key={o}>{o}</option>
           ))}
         </select>
-      ) : type === 'note' ? (
+      )}
+      {!options && type === 'note' && (
         <textarea defaultValue={initial} name={name} required minLength={10} maxLength={1200} />
-      ) : (
+      )}
+      {!options && type !== 'note' && (
         <input
           defaultValue={initial}
           type={type}

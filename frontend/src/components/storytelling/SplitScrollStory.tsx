@@ -1,10 +1,5 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  type MotionValue,
-  motion,
-  useMotionValueEvent,
-  useScroll,
-} from 'framer-motion';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { type MotionValue, motion, useMotionValueEvent, useScroll } from 'framer-motion';
 import {
   IMPACT_STORY_MILESTONES,
   type StoryMilestone,
@@ -21,7 +16,7 @@ interface KineticTextRevealProps {
   readonly reducedMotion: boolean;
 }
 
-function KineticTextReveal({ text, progress, reducedMotion }: KineticTextRevealProps): ReactNode {
+function KineticTextReveal({ text, progress, reducedMotion }: KineticTextRevealProps) {
   const words = useMemo(() => text.split(' '), [text]);
   const spanRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
@@ -100,7 +95,7 @@ function StoryChapterCard({
   reducedMotion,
   onActivate,
   registerNode,
-}: StoryChapterCardProps): ReactNode {
+}: StoryChapterCardProps) {
   const chapterRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
     target: chapterRef,
@@ -151,7 +146,7 @@ function StoryChapterCard({
   );
 }
 
-function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactNode {
+function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }) {
   if (id === 'speaker-booth') {
     const heights = [22, 44, 68, 92, 54, 86, 108, 72, 98, 60, 82, 46, 30];
     return (
@@ -297,18 +292,23 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
   );
 }
 
-export function SplitScrollStory({ reducedMotion }: SplitScrollStoryProps): ReactNode {
+// The stage follows all chapters in the stacked layout, so only explicit selections apply.
+const stackedStory = '(max-width: 900px)';
+
+export function SplitScrollStory({ reducedMotion }: SplitScrollStoryProps) {
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const chapterNodesRef = useRef<(HTMLElement | null)[]>([]);
   const sectionRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const manualLockUntilRef = useRef<number>(0);
 
   useEffect(() => {
+    const stacked = window.matchMedia(stackedStory);
     let rafId = 0;
 
     const syncChapterWithScroll = (): void => {
       rafId = 0;
-      if (performance.now() < manualLockUntilRef.current) {
+      if (stacked.matches || performance.now() < manualLockUntilRef.current) {
         return;
       }
       const section = sectionRef.current;
@@ -364,6 +364,13 @@ export function SplitScrollStory({ reducedMotion }: SplitScrollStoryProps): Reac
   const handleSelectMilestone = (index: number): void => {
     manualLockUntilRef.current = performance.now() + 750;
     setActiveIndex(index);
+    if (window.matchMedia(stackedStory).matches) {
+      stageRef.current?.focus({ preventScroll: true });
+      stageRef.current?.scrollIntoView({
+        block: 'center',
+        behavior: reducedMotion ? 'instant' : 'smooth',
+      });
+    }
   };
 
   const slideTransition = reducedMotion
@@ -409,7 +416,12 @@ export function SplitScrollStory({ reducedMotion }: SplitScrollStoryProps): Reac
         </div>
 
         <aside className="story-stage-col" aria-label="Pinned InteractUp milestone artifact stage">
-          <div className="story-stage-sticky" data-testid="pinned-story-stage">
+          <div
+            ref={stageRef}
+            tabIndex={-1}
+            className="story-stage-sticky"
+            data-testid="pinned-story-stage"
+          >
             <div className="story-stage-top">
               {activeMilestone !== undefined && (
                 <div className="story-stage-controls">

@@ -5,7 +5,7 @@ import { Field, Load, Write, type Refresh } from './Forms';
 import type { Org, Participant, Case, Result } from './types';
 type Context = { item: Case; admin: boolean; owner: boolean; reload: Refresh };
 const endpoint = (c: Case) => c.org + '/cases/' + c.reference;
-function Draft({ item, reload }: Context) {
+function Draft({ item, reload }: Readonly<Context>) {
   return (
     <details>
       <summary>{item.plan ? 'Edit draft' : 'Draft a programme'}</summary>
@@ -33,6 +33,7 @@ function Draft({ item, reload }: Context) {
 }
 function Row({ item, admin, reload, person: p }: Context & { person: Participant }) {
   const props = { path: endpoint(item), done: reload };
+  const attendance = p.present ? 'Checked in' : 'No check-in';
   const base = { version: item.version, participant: p.reference };
   return (
     <section className="stack">
@@ -52,7 +53,7 @@ function Row({ item, admin, reload, person: p }: Context & { person: Participant
           <Write {...props} label="Reject" body={() => ({ ...base, action: 'reject' })} />
         </div>
       )}
-      {p.status === 'accepted' && <p>{p.completed ? 'Completed' : p.present ? 'Checked in' : 'No check-in'}</p>}
+      {p.status === 'accepted' && <p>{p.completed ? 'Completed' : attendance}</p>}
       {item.phase === 'running' && p.status === 'accepted' && !p.completed && (
         <>
           <details>
@@ -176,7 +177,7 @@ function RecordView(props: Context & { issue: (result: Result) => void }) {
     </article>
   );
 }
-function Proposal({ org, reload }: { org: string; reload: Refresh }) {
+function Proposal({ org, reload }: Readonly<{ org: string; reload: Refresh }>) {
   return (
     <details>
       <summary>Propose a collaboration</summary>
@@ -199,7 +200,7 @@ function Proposal({ org, reload }: { org: string; reload: Refresh }) {
     </details>
   );
 }
-export function Cases({ team, admin, report }: { team: Org; admin: boolean; report: Refresh }) {
+export function Cases({ team, admin, report }: Readonly<{ team: Org; admin: boolean; report: Refresh }>) {
   const [qr, set] = useState<Result>();
   return (
     <div className="stack">

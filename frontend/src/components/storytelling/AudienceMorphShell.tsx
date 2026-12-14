@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useRef } from 'react';
+import { type KeyboardEvent, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { AUDIENCE_ORDER, AUDIENCE_PROFILES } from '../../data/audiences';
 import type { AudienceId } from '../../types/passport';
@@ -14,7 +14,7 @@ export function AudienceMorphShell({
   activeAudience,
   onSelectAudience,
   reducedMotion,
-}: AudienceMorphShellProps): ReactNode {
+}: AudienceMorphShellProps) {
   const tabRefs = useRef<Partial<Record<AudienceId, HTMLButtonElement | null>>>({});
   const activeProfile = AUDIENCE_PROFILES[activeAudience];
 

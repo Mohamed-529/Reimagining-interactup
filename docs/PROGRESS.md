@@ -52,3 +52,9 @@ Lighthouse lab performance/accessibility on the compiled preview measured 100/10
 Creative review covers the linked timeline, register and outcome views alongside the preserved Living Network. Quality evidence is automated and visual, with no claim of exhaustive manual WCAG certification. Field performance, physical device scanning, live email, partner policy approval and independent product acceptance remain open.
 
 Studio theme, sticky story and button follow-up · 14 December 2026. Unified `/studio` onto the site-wide warm paper (`#fcfbf8`) light editorial theme across CSS tokens, cards, 2D/3D orbital visuals, waveform bars and Recharts telemetry; fixed `.story-split-grid` (`align-items: stretch`) so the right milestone column stays sticky across all four chapters while sliding horizontally (`translateX`) with a synchronized progress rail and without redundant `01–04` buttons; wired signed-out Studio, Speaker Booth and Growth Passport buttons directly to `AuthModal` (replacing the dead disabled `<label>` on `Upload Audio Clip` with an accessible `<button>`), and reset stale scenario state on prompt switches.
+
+### Studio regression fixes · 14 December 2026
+
+Speaker Booth now discards pending audio work when the scenario changes. Growth Passport shows pause protection only after the server confirms the change. On stacked screens, selecting a story chapter moves focus to its preview and scrolling preserves that choice.
+
+Four Chromium regression tests cover a rejected pause followed by retry and reload, delayed audio metadata, and chapter selection at 375 and 768 px. The original implementation failed all four cases. The standalone SonarJS scan went from 143 findings to zero across 57 TypeScript source files. The frontend lint command now runs the recommended SonarJS rules in CI.

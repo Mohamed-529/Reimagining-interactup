@@ -5,7 +5,7 @@ import { goals, audiences, type Member, type Programme, type RecordItem, type St
 
 const sections = ['Enquiries', 'Applications', 'Opportunities'] as const;
 const pageSize = 25;
-function Decision({ item, reload }: { item: RecordItem; reload: () => void }) {
+function Decision({ item, reload }: Readonly<{ item: RecordItem; reload: () => void }>) {
   const { send, error, busy } = useWrite<{ reference: string; status: Stage }>();
   const [next, setNext] = useState(item.actions[0]);
   function decide() {
@@ -41,7 +41,7 @@ function Decision({ item, reload }: { item: RecordItem; reload: () => void }) {
     </>
   );
 }
-function Review({ item, reload }: { item: RecordItem; reload: () => void }) {
+function Review({ item, reload }: Readonly<{ item: RecordItem; reload: () => void }>) {
   return (
     <details className="case">
       <summary>
@@ -78,7 +78,7 @@ function Review({ item, reload }: { item: RecordItem; reload: () => void }) {
     </details>
   );
 }
-function Queue({ applications }: { applications: boolean }) {
+function Queue({ applications }: Readonly<{ applications: boolean }>) {
   const [offset, setOffset] = useState(0);
   const { data, error, retry } = useData<RecordItem[]>(
     '/admin/intake?kind=' + (applications ? 'application' : 'enquiry') + '&offset=' + String(offset),
@@ -125,7 +125,7 @@ function Queue({ applications }: { applications: boolean }) {
     </>
   );
 }
-function Slug({ item }: { item: Programme | undefined }) {
+function Slug({ item }: Readonly<{ item: Programme | undefined }>) {
   return (
     <label>
       URL slug
@@ -141,7 +141,7 @@ function Slug({ item }: { item: Programme | undefined }) {
     </label>
   );
 }
-function EditorFields({ item }: { item: Programme | undefined }) {
+function EditorFields({ item }: Readonly<{ item: Programme | undefined }>) {
   const text = (key: 'title' | 'location' | 'format' | 'eligibility', name: string) => (
     <label>
       {name}
@@ -186,7 +186,7 @@ function EditorFields({ item }: { item: Programme | undefined }) {
     </>
   );
 }
-function Editor({ item, done }: { item?: Programme | undefined; done: (title: string) => void }) {
+function Editor({ item, done }: Readonly<{ item?: Programme | undefined; done: (title: string) => void }>) {
   const { send, error, busy } = useWrite<Programme>();
   return (
     <form
@@ -256,7 +256,7 @@ function Catalogue() {
     </div>
   );
 }
-export default function Admin(member: Member) {
+export default function Admin(member: Readonly<Member>) {
   const [section, set] = useState<(typeof sections)[number]>('Enquiries');
   return (
     <div className="wrap page">
@@ -264,7 +264,9 @@ export default function Admin(member: Member) {
         Manage submissions and programme publication.
       </Intro>
       <Gate member={member} admin>
-        <a className="link" href="/workspace">Programmes and notifications →</a>
+        <a className="link" href="/workspace">
+          Programmes and notifications →
+        </a>
         <div className="actions tabs">
           {sections.map((s) => (
             <button

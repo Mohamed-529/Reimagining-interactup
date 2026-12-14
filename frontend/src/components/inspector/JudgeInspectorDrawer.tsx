@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { INTERACTUP_CIRCLES } from '../../data/circles';
 import type { MotionBudgetState } from '../../hooks/useBatteryAdaptiveMotion';
@@ -45,7 +45,7 @@ export function JudgeInspectorDrawer({
   joinedCircles,
   studentId,
   studentName,
-}: JudgeInspectorDrawerProps): ReactNode {
+}: JudgeInspectorDrawerProps) {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [measuredFps, setMeasuredFps] = useState<number>(60);
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -205,7 +205,7 @@ export function JudgeInspectorDrawer({
               aria-hidden="true"
               initial={motionBudget.reducedMotion ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={motionBudget.reducedMotion ? { opacity: 0 } : { opacity: 0 }}
+              exit={{ opacity: 0 }}
               transition={{ duration: motionBudget.reducedMotion ? 0 : 0.18 }}
               onClick={handleClose}
             />

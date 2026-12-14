@@ -22,7 +22,7 @@ interface Props {
   logout: () => void;
   busy: boolean;
 }
-function Account({ member: { checking, user, signIn }, logout, busy }: Props) {
+function Account({ member: { checking, user, signIn }, logout, busy }: Readonly<Props>) {
   if (checking) return <span aria-label="Checking account" className="account-placeholder" />;
   if (!user)
     return (
@@ -49,18 +49,13 @@ function Account({ member: { checking, user, signIn }, logout, busy }: Props) {
         )}
       </>
     );
+  const memberPath = user.role === 'student' ? '/account/applications' : '/workspace';
   return (
     <div className="account" data-testid="hero-signed-in-bar">
       <a
         className="alias"
         data-testid="signed-in-alias"
-        href={
-          user.role === 'platform_admin'
-            ? '/admin'
-            : user.role === 'student'
-              ? '/account/applications'
-              : '/workspace'
-        }
+        href={user.role === 'platform_admin' ? '/admin' : memberPath}
       >
         {user.display_alias}
       </a>
@@ -70,7 +65,7 @@ function Account({ member: { checking, user, signIn }, logout, busy }: Props) {
     </div>
   );
 }
-export function Header(props: Props) {
+export function Header(props: Readonly<Props>) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   return (
@@ -117,7 +112,7 @@ export function Header(props: Props) {
     </header>
   );
 }
-export function Footer({ member }: { member: Member }) {
+export function Footer({ member }: Readonly<{ member: Member }>) {
   return (
     <footer className="base">
       <div className="wrap foot">

@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import type { CircleId } from '../../types/passport';
 import { Canvas, type ThreeEvent, useFrame } from '@react-three/fiber';
 import { Line } from '@react-three/drei';
@@ -10,7 +10,7 @@ import {
   type NodeGeometryKind,
 } from '../../data/circles';
 
-function ProceduralGeometry({ kind }: { readonly kind: NodeGeometryKind }): ReactNode {
+function ProceduralGeometry({ kind }: { readonly kind: NodeGeometryKind }) {
   if (kind === 'octahedron') {
     return <octahedronGeometry args={[0.32, 0]} />;
   }
@@ -87,7 +87,9 @@ function OrbitNodes(props: OrbitProps) {
   return nodePositions.map(({ id, spec, position }) => {
     const isSelected = id === selectedCircleId;
     const isHovered = id === hoveredCircleId;
-    const scale = isSelected ? 1.32 : isHovered ? 1.18 : 1;
+    const idleScale = isHovered ? 1.18 : 1;
+    const idleIntensity = isHovered ? 0.36 : 0.14;
+    const scale = isSelected ? 1.32 : idleScale;
 
     return (
       <group key={id} position={position}>
@@ -108,7 +110,7 @@ function OrbitNodes(props: OrbitProps) {
           <meshStandardMaterial
             color={spec.accentHex}
             emissive={spec.accentHex}
-            emissiveIntensity={isSelected ? 0.58 : isHovered ? 0.36 : 0.14}
+            emissiveIntensity={isSelected ? 0.58 : idleIntensity}
             roughness={0.25}
             metalness={0.48}
             flatShading
@@ -152,7 +154,10 @@ function OrbitalNexusRig(props: OrbitalRigProps) {
   );
 }
 
-export default function OrbitalScene({ hardware, ...rig }: OrbitalRigProps & { hardware: boolean }) {
+export default function OrbitalScene({
+  hardware,
+  ...rig
+}: OrbitalRigProps & { hardware: boolean }) {
   return (
     <Canvas
       frameloop={rig.animate ? 'always' : 'demand'}

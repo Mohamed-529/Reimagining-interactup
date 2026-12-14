@@ -5,7 +5,8 @@ import { confirmed, reasons, useCatalogue, useData, useWrite } from './data';
 import { useFilters } from './filters';
 import { Icon, Empty, Intro, Loading, ErrorBox, Gate, Consent, Submit, Missing } from './UI';
 
-function Listing({ item }: { item: Programme }) {
+function Listing({ item }: Readonly<{ item: Programme }>) {
+  const intakeLabel = item.intake === 'interest' ? 'Expression of interest' : 'Programme information';
   return (
     <a className="listing" href={'/explore/' + item.slug}>
       <div>
@@ -15,19 +16,14 @@ function Listing({ item }: { item: Programme }) {
         <h2>{item.title}</h2>
         <p>{item.summary}</p>
         <small>
-          {item.audience} ·{' '}
-          {item.deadline
-            ? 'Closes ' + item.deadline + ' UTC'
-            : item.intake === 'interest'
-              ? 'Expression of interest'
-              : 'Programme information'}
+          {item.audience} · {item.deadline ? 'Closes ' + item.deadline + ' UTC' : intakeLabel}
         </small>
       </div>
       <Icon name="up" size={26} />
     </a>
   );
 }
-function Filters({ goal, search, audience, update }: ReturnType<typeof useFilters>) {
+function Filters({ goal, search, audience, update }: Readonly<ReturnType<typeof useFilters>>) {
   return (
     <div className="filters">
       <label>
@@ -85,11 +81,9 @@ function Directory() {
           : 'From your first debate to your first field project, find a place to start.'}
       </Intro>
       <Filters {...filters} />
-      {error ? (
-        <ErrorBox message={error} retry={retry} />
-      ) : !visible ? (
-        <Loading />
-      ) : (
+      {error && <ErrorBox message={error} retry={retry} />}
+      {!error && !visible && <Loading />}
+      {!error && visible && (
         <>
           <p role="status">
             {visible.length} {visible.length === 1 ? 'initiative' : 'initiatives'}
@@ -125,7 +119,7 @@ function useApplication(item: Programme) {
   }
   return { busy, error, result, submit };
 }
-function Apply({ item }: { item: Programme }) {
+function Apply({ item }: Readonly<{ item: Programme }>) {
   const { busy, error, result, submit } = useApplication(item);
   const interest = item.intake === 'interest';
   if (result && confirmed(result, 'A'))
@@ -161,23 +155,18 @@ function Apply({ item }: { item: Programme }) {
     </form>
   );
 }
-function Next({ item, member }: { item: Programme; member: Member }) {
+function impactSection(slug: string) {
+  if (slug === 'mind-nutrients') return '#nutrients';
+  if (slug === 'startup-launchpad') return '#startup';
+  return '#initiatives';
+}
+function Next({ item, member }: Readonly<{ item: Programme; member: Member }>) {
   const eligible = item.intake !== 'information' && item.audience !== 'Professionals';
-  const section =
-    item.slug === 'mind-nutrients'
-      ? '#nutrients'
-      : item.slug === 'startup-launchpad'
-        ? '#startup'
-        : '#initiatives';
+  const section = impactSection(item.slug);
+  const applicationLabel = item.intake === 'interest' ? 'Register your interest' : 'Student application';
   return (
     <aside className="sheet">
-      <h2>
-        {eligible
-          ? item.intake === 'interest'
-            ? 'Register your interest'
-            : 'Student application'
-          : 'How to participate'}
-      </h2>
+      <h2>{eligible ? applicationLabel : 'How to participate'}</h2>
       {eligible && (
         <>
           <p>
@@ -196,7 +185,7 @@ function Next({ item, member }: { item: Programme; member: Member }) {
     </aside>
   );
 }
-function Detail({ slug, member }: { slug: string; member: Member }) {
+function Detail({ slug, member }: Readonly<{ slug: string; member: Member }>) {
   const { data: item, error, status, retry } = useData<Programme>('/opportunities/' + slug);
   useEffect(() => {
     if (item) metadata(item.title, item.summary);
@@ -208,11 +197,9 @@ function Detail({ slug, member }: { slug: string; member: Member }) {
       <a className="link" href="/explore">
         ← All opportunities
       </a>
-      {error ? (
-        <ErrorBox message={error} retry={retry} />
-      ) : !item ? (
-        <Loading />
-      ) : (
+      {error && <ErrorBox message={error} retry={retry} />}
+      {!error && !item && <Loading />}
+      {!error && item && (
         <div className="split detail">
           <div>
             <Intro label={item.goal} title={item.title}>

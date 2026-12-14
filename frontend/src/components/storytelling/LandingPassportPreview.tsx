@@ -1,5 +1,3 @@
-import { type ReactNode } from 'react';
-
 interface LandingPassportPreviewProps {
   readonly studentName: string;
   readonly streakCount: number;
@@ -12,7 +10,7 @@ export function LandingPassportPreview({
   streakCount,
   joinedCirclesCount,
   onOpenStudio,
-}: LandingPassportPreviewProps): ReactNode {
+}: LandingPassportPreviewProps) {
   return (
     <section
       id="passport-preview-section"

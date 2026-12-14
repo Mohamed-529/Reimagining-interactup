@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   Area,
   AreaChart,
@@ -28,22 +28,20 @@ const STANDBY_SERIES: readonly TelemetryPoint[] = [
   { stage: 'Finish', wpm: 142, clarity: 96, confidence: 94 },
 ];
 
-export function SseTelemetryChart({ events, reducedMotion }: SseTelemetryChartProps): ReactNode {
+export function SseTelemetryChart({ events, reducedMotion }: SseTelemetryChartProps) {
   const data = useMemo<readonly TelemetryPoint[]>(() => {
     if (events.length === 0) {
       return STANDBY_SERIES;
     }
-    return events.map((ev) => ({
-      stage:
-        ev.event_type === 'final_summary'
-          ? 'Finish'
-          : ev.chunk_index === 1
-            ? 'Opening'
-            : 'Midpoint',
-      wpm: ev.wpm,
-      clarity: ev.clarity_score,
-      confidence: ev.confidence_score,
-    }));
+    return events.map((ev) => {
+      const chunkLabel = ev.chunk_index === 1 ? 'Opening' : 'Midpoint';
+      return {
+        stage: ev.event_type === 'final_summary' ? 'Finish' : chunkLabel,
+        wpm: ev.wpm,
+        clarity: ev.clarity_score,
+        confidence: ev.confidence_score,
+      };
+    });
   }, [events]);
 
   const isLive = events.length > 0;

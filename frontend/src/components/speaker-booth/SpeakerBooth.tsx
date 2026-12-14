@@ -1,4 +1,4 @@
-import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import { SPEAKER_BOOTH_TOPICS } from '../../data/circles';
 import type { MotionBudgetState } from '../../hooks/useBatteryAdaptiveMotion';
 import {
@@ -72,12 +72,7 @@ function selectSupportedAudioMime(): string | undefined {
   if (typeof MediaRecorder === 'undefined') {
     return undefined;
   }
-  const candidates = [
-    'audio/webm;codecs=opus',
-    'audio/webm',
-    'audio/ogg;codecs=opus',
-    'audio/mp4',
-  ];
+  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
   return candidates.find((mime) => MediaRecorder.isTypeSupported(mime));
 }
 
@@ -136,7 +131,7 @@ export function SpeakerBooth({
   achievements,
   onSessionCompleted,
   onPassportMinted,
-}: SpeakerBoothProps): ReactNode {
+}: SpeakerBoothProps) {
   const [topicIndex, setTopicIndex] = useState<number>(0);
   const [transcript, setTranscript] = useState<string>('');
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
@@ -148,9 +143,9 @@ export function SpeakerBooth({
   const [latestMetrics, setLatestMetrics] = useState<SpeakerBoothStreamEvent | null>(null);
   const [lastSessionId, setLastSessionId] = useState<string | null>(null);
   const [lastQualifiesForPassport, setLastQualifiesForPassport] = useState<boolean>(false);
-  const [lastEvidenceStatus, setLastEvidenceStatus] = useState<'verified' | 'needs_practice' | null>(
-    null,
-  );
+  const [lastEvidenceStatus, setLastEvidenceStatus] = useState<
+    'verified' | 'needs_practice' | null
+  >(null);
   const [lastEvidenceChecks, setLastEvidenceChecks] = useState<readonly EvidenceCheckResponse[]>(
     [],
   );
@@ -496,21 +491,7 @@ export function SpeakerBooth({
       setLastNewlyEarned(finalEvent.newly_earned_achievements ?? []);
       setStatus('analyzed');
 
-      if (finalEvent.qualifies_for_passport === true) {
-        setStatusNote(
-          `Verified in ${String(finalEvent.latency_ms)}ms · ${finalEvent.confidence_tier} delivery passed all evidence checks and saved to your session history.`,
-        );
-      } else {
-        const checks = finalEvent.evidence_checks ?? [];
-        const failedChecks = checks.filter((c) => !c.passed);
-        const onlyAudioProvenanceMissing =
-          failedChecks.length === 1 && failedChecks[0]?.rule_id === 'trusted_audio_provenance';
-        setStatusNote(
-          onlyAudioProvenanceMissing
-            ? 'Guided practice coaching saved to your history. Record or upload real audio with server speech transcription to unlock a Growth Passport badge.'
-            : 'Session saved as Needs Practice. Review the failed evidence checks below before minting a Growth Passport badge.',
-        );
-      }
+      setStatusNote(coachingResult(finalEvent));
       await onSessionCompleted();
     } catch (error) {
       if (controller.signal.aborted) {
@@ -524,16 +505,15 @@ export function SpeakerBooth({
           setStatusNote(error.detail);
         }
       } else {
-        setStatusNote(
-          'Live coaching service is temporarily offline. Please try again shortly.',
-        );
+        setStatusNote('Live coaching service is temporarily offline. Please try again shortly.');
       }
     }
   };
 
   const finalizeAndAnalyzeLiveMic = async (): Promise<void> => {
+    const generation = captureGenRef.current;
     const capturedAudio = await stopAudioCapture();
-    if (!mountedRef.current) {
+    if (!mountedRef.current || generation !== captureGenRef.current) {
       return;
     }
     const spoken = transcriptRef.current.trim();
@@ -553,6 +533,33 @@ export function SpeakerBooth({
 
   finalizeMicRef.current = finalizeAndAnalyzeLiveMic;
 
+  const startRecognition = (activeGen: number): void => {
+    const win = window as WindowWithSpeechRecognition;
+    const SpeechCtor = win.SpeechRecognition ?? win.webkitSpeechRecognition;
+    if (SpeechCtor !== undefined) {
+      const recognition = new SpeechCtor();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+      recognition.onresult = (event) => {
+        if (captureGenRef.current !== activeGen) return;
+        const collected: string[] = [];
+        for (let i = 0; i < event.results.length; i += 1) {
+          const phrase = event.results[i]?.[0]?.transcript;
+          if (phrase !== undefined) {
+            collected.push(phrase);
+          }
+        }
+        setTranscript(collected.join(' ').trim());
+      };
+      recognition.onerror = () => {
+        // Allow audio-first upload or manual transcript fallback cleanly
+      };
+      recognition.start();
+      recognitionRef.current = recognition;
+    }
+  };
+
   const handleStartLiveMic = async (): Promise<void> => {
     if (
       !ensureStudentAuth(
@@ -570,11 +577,8 @@ export function SpeakerBooth({
     const activeGen = captureGenRef.current + 1;
     captureGenRef.current = activeGen;
 
-    let acquiredStream: MediaStream | null = null;
-    let acquiredContext: AudioContext | null = null;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      acquiredStream = stream;
       if (!mountedRef.current || captureGenRef.current !== activeGen) {
         stream.getTracks().forEach((track) => {
           track.stop();
@@ -582,15 +586,15 @@ export function SpeakerBooth({
         return;
       }
 
+      // Register resources immediately so setup failures use the same cleanup as a normal stop.
+      mediaStreamRef.current = stream;
       const context = new AudioContext();
-      acquiredContext = context;
+      audioContextRef.current = context;
       const source = context.createMediaStreamSource(stream);
       const analyser = context.createAnalyser();
       analyser.fftSize = 64;
       source.connect(analyser);
 
-      mediaStreamRef.current = stream;
-      audioContextRef.current = context;
       analyserRef.current = analyser;
       recordedChunksRef.current = [];
 
@@ -598,7 +602,9 @@ export function SpeakerBooth({
       if (typeof MediaRecorder !== 'undefined') {
         const mime = selectSupportedAudioMime();
         const recorder =
-          mime !== undefined ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+          mime !== undefined
+            ? new MediaRecorder(stream, { mimeType: mime })
+            : new MediaRecorder(stream);
         recorder.ondataavailable = (event: BlobEvent) => {
           if (event.data.size > 0) {
             recordedChunksRef.current.push(event.data);
@@ -608,29 +614,7 @@ export function SpeakerBooth({
         mediaRecorderRef.current = recorder;
       }
 
-      const win = window as WindowWithSpeechRecognition;
-      const SpeechCtor = win.SpeechRecognition ?? win.webkitSpeechRecognition;
-      if (SpeechCtor !== undefined) {
-        const recognition = new SpeechCtor();
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.lang = 'en-US';
-        recognition.onresult = (event) => {
-          const collected: string[] = [];
-          for (let i = 0; i < event.results.length; i += 1) {
-            const phrase = event.results[i]?.[0]?.transcript;
-            if (phrase !== undefined) {
-              collected.push(phrase);
-            }
-          }
-          setTranscript(collected.join(' ').trim());
-        };
-        recognition.onerror = () => {
-          // Allow audio-first upload or manual transcript fallback cleanly
-        };
-        recognition.start();
-        recognitionRef.current = recognition;
-      }
+      startRecognition(activeGen);
 
       setStatus('recording');
       setElapsedSeconds(0);
@@ -663,16 +647,9 @@ export function SpeakerBooth({
       };
       renderMicLoop();
     } catch {
-      if (acquiredStream !== null) {
-        acquiredStream.getTracks().forEach((track) => {
-          track.stop();
-        });
-      }
-      if (acquiredContext !== null) {
-        void acquiredContext.close();
-      }
+      if (captureGenRef.current !== activeGen) return;
       await stopAudioCapture();
-      if (mountedRef.current) {
+      if (mountedRef.current && captureGenRef.current === activeGen) {
         setStatus('error');
         setStatusNote(
           'Microphone permission denied or hardware missing. Upload an audio clip or click Run Guided Practice Demo.',
@@ -701,10 +678,14 @@ export function SpeakerBooth({
     if (file === undefined) {
       return;
     }
+    const generation = ++captureGenRef.current;
+    // Metadata can finish after a scenario switch, another capture, or sign-out.
     const companionText = transcript.trim().length >= 5 ? transcript.trim() : undefined;
     void (async () => {
       await stopAudioCapture();
+      if (generation !== captureGenRef.current) return;
       const duration = await resolveUploadedAudioDuration(file);
+      if (!mountedRef.current || generation !== captureGenRef.current) return;
       setElapsedSeconds(duration);
       await submitAudioUpload(file, file.name, duration, companionText);
     })();
@@ -714,7 +695,9 @@ export function SpeakerBooth({
     if (currentTopic === undefined) {
       return;
     }
+    const generation = ++captureGenRef.current;
     await stopAudioCapture();
+    if (generation !== captureGenRef.current) return;
     setTranscript(currentTopic.simulatedTranscript);
     setElapsedSeconds(currentTopic.simulatedDurationSeconds);
     await runSseAnalysis(
@@ -728,7 +711,9 @@ export function SpeakerBooth({
     if (currentTopic === undefined) {
       return;
     }
+    const generation = ++captureGenRef.current;
     await stopAudioCapture();
+    if (generation !== captureGenRef.current) return;
     const clean = transcript.trim();
     if (clean.length < 5) {
       setStatus('error');
@@ -804,6 +789,9 @@ export function SpeakerBooth({
     resetScenarioState(index);
   };
 
+  const verifiedLabel = lastAudioVerified
+    ? 'Verified · Audio Provenance'
+    : 'Verified · Passport Eligible';
   const remainingSeconds = Math.max(0, 30 - elapsedSeconds);
   const earnedCount = achievements?.earned.length ?? 0;
   const totalRulesCount = achievements?.catalog.length ?? 5;
@@ -900,9 +888,7 @@ export function SpeakerBooth({
                 void handleSimulatedPitchDemo();
               }}
             >
-              {status === 'streaming'
-                ? 'Analyzing Delivery...'
-                : 'Run Guided Practice Demo'}
+              {status === 'streaming' ? 'Analyzing Delivery...' : 'Run Guided Practice Demo'}
             </button>
 
             <button
@@ -1016,25 +1002,22 @@ export function SpeakerBooth({
             </div>
           </div>
 
-          <SseTelemetryChart
-            events={streamEvents}
-            reducedMotion={motionBudget.reducedMotion}
-          />
+          <SseTelemetryChart events={streamEvents} reducedMotion={motionBudget.reducedMotion} />
 
           <div className="booth-detail-row">
             <span className="metric-label">Filler Words Caught</span>
             <div className="booth-filler-chips" data-testid="booth-fillers-list">
-              {latestMetrics === null ? (
+              {latestMetrics === null && (
                 <span className="booth-muted-hint">Run a scenario to detect filler words</span>
-              ) : latestMetrics.filler_words.length === 0 ? (
-                <span className="badge badge-verified">0 Fillers Detected</span>
-              ) : (
-                latestMetrics.filler_words.map((word, idx) => (
-                  <span key={`${word}-${String(idx)}`} className="badge badge-redacted">
-                    &ldquo;{word}&rdquo;
-                  </span>
-                ))
               )}
+              {latestMetrics?.filler_words.length === 0 && (
+                <span className="badge badge-verified">0 Fillers Detected</span>
+              )}
+              {latestMetrics?.filler_words.map((word, idx) => (
+                <span key={`${word}-${String(idx)}`} className="badge badge-redacted">
+                  &ldquo;{word}&rdquo;
+                </span>
+              ))}
             </div>
           </div>
 
@@ -1053,15 +1036,13 @@ export function SpeakerBooth({
                 <span className="metric-label">Evidence Verification Checks</span>
                 <span
                   className={
-                    lastEvidenceStatus === 'verified' ? 'badge badge-verified' : 'badge badge-redacted'
+                    lastEvidenceStatus === 'verified'
+                      ? 'badge badge-verified'
+                      : 'badge badge-redacted'
                   }
                   data-testid="evidence-verdict-badge"
                 >
-                  {lastEvidenceStatus === 'verified'
-                    ? lastAudioVerified
-                      ? 'Verified · Audio Provenance'
-                      : 'Verified · Passport Eligible'
-                    : 'Needs Practice'}
+                  {lastEvidenceStatus === 'verified' ? verifiedLabel : 'Needs Practice'}
                 </span>
               </div>
               <ul className="evidence-check-list">
@@ -1111,17 +1092,12 @@ export function SpeakerBooth({
 
           {streamEvents.length > 0 && (
             <div className="booth-detail-row" data-testid="booth-sse-log">
-              <span className="metric-label">
-                Live Checkpoints ({String(streamEvents.length)})
-              </span>
+              <span className="metric-label">Live Checkpoints ({String(streamEvents.length)})</span>
               <ul className="booth-sse-list">
                 {streamEvents.map((ev) => {
+                  const chunkLabel = ev.chunk_index === 1 ? 'Opening' : 'Midpoint';
                   const stageName =
-                    ev.event_type === 'final_summary'
-                      ? 'Final summary'
-                      : ev.chunk_index === 1
-                        ? 'Opening'
-                        : 'Midpoint';
+                    ev.event_type === 'final_summary' ? 'Final summary' : chunkLabel;
                   return (
                     <li key={`${ev.event_type}-${String(ev.chunk_index)}`}>
                       <strong>{stageName}</strong> &middot; {String(ev.wpm)} WPM &middot;{' '}
@@ -1148,9 +1124,7 @@ export function SpeakerBooth({
                 void handleMintBadge();
               }}
             >
-              {mintingBadge
-                ? 'Saving Verified Badge...'
-                : 'Save Badge to Growth Passport'}
+              {mintingBadge ? 'Saving Verified Badge...' : 'Save Badge to Growth Passport'}
             </button>
           </div>
 
@@ -1168,9 +1142,7 @@ export function SpeakerBooth({
           <div className="history-panel" data-testid="saved-sessions-history">
             <div className="history-panel-header">
               <h3 className="claim-card-title">Saved Practice History</h3>
-              <span className="badge badge-cyan">
-                {String(savedSessions.length)} Saved
-              </span>
+              <span className="badge badge-cyan">{String(savedSessions.length)} Saved</span>
             </div>
 
             {savedSessions.length === 0 ? (
@@ -1237,4 +1209,15 @@ export function SpeakerBooth({
       )}
     </section>
   );
+}
+
+function coachingResult(finalEvent: SpeakerBoothStreamEvent) {
+  if (finalEvent.qualifies_for_passport === true) {
+    return `Verified in ${String(finalEvent.latency_ms)}ms · ${finalEvent.confidence_tier} delivery passed all evidence checks and saved to your session history.`;
+  }
+  const failed = (finalEvent.evidence_checks ?? []).filter((check) => !check.passed);
+  if (failed.length === 1 && failed[0]?.rule_id === 'trusted_audio_provenance') {
+    return 'Guided practice coaching saved to your history. Record or upload real audio with server speech transcription to unlock a Growth Passport badge.';
+  }
+  return 'Session saved as Needs Practice. Review the failed evidence checks below before minting a Growth Passport badge.';
 }

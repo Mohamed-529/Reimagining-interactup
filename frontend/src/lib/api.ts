@@ -370,7 +370,13 @@ export async function streamSpeakerDiagnostics(
     throw new Error('ReadableStream body unavailable on SSE response.');
   }
 
-  const reader = response.body.getReader();
+  return readDiagnostics(response.body, onEvent);
+}
+async function readDiagnostics(
+  body: ReadableStream<Uint8Array>,
+  onEvent: (event: SpeakerBoothStreamEvent) => void,
+) {
+  const reader = body.getReader();
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
   let lastEvent: SpeakerBoothStreamEvent | null = null;
@@ -386,18 +392,16 @@ export async function streamSpeakerDiagnostics(
     while (separatorIndex !== -1) {
       const rawBlock = buffer.slice(0, separatorIndex).trim();
       buffer = buffer.slice(separatorIndex + 2);
-      if (rawBlock.length > 0) {
-        const parsed = parseSseBlock(rawBlock);
-        if (parsed !== null) {
-          lastEvent = parsed;
-          onEvent(parsed);
-        }
+      const parsed = parseSseBlock(rawBlock);
+      if (parsed !== null) {
+        lastEvent = parsed;
+        onEvent(parsed);
       }
       separatorIndex = buffer.indexOf('\n\n');
     }
   }
 
-  const trailing = buffer.trim();
+  const trailing = (buffer + decoder.decode()).trim();
   if (trailing.length > 0) {
     const parsed = parseSseBlock(trailing);
     if (parsed !== null) {

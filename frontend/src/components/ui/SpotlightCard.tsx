@@ -26,7 +26,7 @@ export function SpotlightCard({
   role,
   ariaLabelledBy,
   testId,
-}: SpotlightCardProps): ReactNode {
+}: SpotlightCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
@@ -52,7 +52,7 @@ export function SpotlightCard({
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
       data-testid={testId}
-      className={`spotlight-card${disabled ? ' spotlight-card-static' : ''}${className ? ` ${className}` : ''}`}
+      className={`spotlight-card${disabled ? ' spotlight-card-static' : ''}${className ? ' ' + className : ''}`}
       style={inlineStyle}
       onPointerMove={handlePointerMove}
     >

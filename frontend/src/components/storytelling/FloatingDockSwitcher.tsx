@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useRef } from 'react';
+import { type KeyboardEvent, useRef } from 'react';
 import { motion } from 'framer-motion';
 import type { AudienceId } from '../../types/passport';
 
@@ -44,7 +44,7 @@ export function FloatingDockSwitcher({
   activeAudience,
   onSelectAudience,
   reducedMotion,
-}: FloatingDockSwitcherProps): ReactNode {
+}: FloatingDockSwitcherProps) {
   const btnRefs = useRef<Partial<Record<AudienceId, HTMLButtonElement | null>>>({});
 
   const activeDockId: AudienceId =

@@ -1,5 +1,4 @@
 import {
-  type ReactNode,
   type SyntheticEvent,
   useCallback,
   useEffect,
@@ -23,7 +22,7 @@ interface AuthModalProps {
   readonly onLogin: (payload: AuthLoginRequest) => Promise<boolean>;
 }
 
-export function AuthModal(props: AuthModalProps): ReactNode {
+export function AuthModal(props: AuthModalProps) {
   if (!props.isOpen) {
     return null;
   }
@@ -38,7 +37,7 @@ function AuthModalDialog({
   onClearError,
   onRegister,
   onLogin,
-}: AuthModalProps): ReactNode {
+}: AuthModalProps) {
   const [authMode, setAuthMode] = useState<AuthModalMode>(initialMode);
   const [displayAlias, setDisplayAlias] = useState<string>('');
   const [email, setEmail] = useState<string>('');
@@ -134,6 +133,7 @@ function AuthModalDialog({
     }
   };
 
+  const submitLabel = authMode === 'register' ? 'Create Free Account' : 'Sign In';
   return (
     <div
       className="auth-modal-backdrop"
@@ -297,11 +297,7 @@ function AuthModalDialog({
               data-testid="auth-submit-button"
               disabled={authBusy}
             >
-              {authBusy
-                ? 'Authenticating...'
-                : authMode === 'register'
-                  ? 'Create Free Account'
-                  : 'Sign In'}
+              {authBusy ? 'Authenticating...' : submitLabel}
             </button>
           </div>
         </form>

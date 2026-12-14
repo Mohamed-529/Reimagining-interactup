@@ -33,11 +33,11 @@ class PageBoundary extends Component<{ children: ReactNode }> {
         />
       </div>
     ) : (
-      this.props.children
+      <>{this.props.children}</>
     );
   }
 }
-function Content({ member }: { member: Member }) {
+function Content({ member }: Readonly<{ member: Member }>) {
   const { route, slug } = useRoutePath();
   switch (route) {
     case '/':

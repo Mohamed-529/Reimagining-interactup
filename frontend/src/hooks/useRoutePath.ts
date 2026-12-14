@@ -15,7 +15,7 @@ const routes = {
   '/studio': ['Speaking Studio', 'Practise a pitch, join a circle or share a Growth Passport.'],
   '/verify': ['Credential verification', 'Check the signature and revocation status of a Growth Passport.'],
   '/account/applications': ['My Journey', 'Track the status of your applications and expressions of interest.'],
-  '/workspace': ['Workspace','Programme delivery, participation and partner updates.'],
+  '/workspace': ['Workspace', 'Programme delivery, participation and partner updates.'],
   '/admin': [
     'Administrative workspace',
     'Manage listings and review incoming applications and collaboration briefs.',
@@ -31,13 +31,13 @@ export function metadata(title: string, description: string) {
 
 // Native document links keep browser history, modifier keys and fragment behavior intact.
 export function useRoutePath() {
-  const path = location.pathname.replace(/\/+$/, '') || '/';
+  const pathname = location.pathname;
+  let end = pathname.length;
+  while (end > 1 && pathname[end - 1] === '/') end--;
+  const path = pathname.slice(0, end) || '/';
   const slug = /^\/explore\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(path)?.[1];
-  const route = slug
-    ? '/detail'
-    : Object.hasOwn(routes, path) && path !== '/detail'
-      ? (path as keyof typeof routes)
-      : '/404';
+  const page = Object.hasOwn(routes, path) && path !== '/detail' ? (path as keyof typeof routes) : '/404';
+  const route = slug ? '/detail' : page;
   useEffect(() => {
     const [title, description] = routes[route];
     metadata(title, description);

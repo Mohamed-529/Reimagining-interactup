@@ -53,11 +53,11 @@ function useMicrophone() {
 export function LandingCadencePreview({
   savedSessionCount,
   onOpenStudio,
-}: {
+}: Readonly<{
   savedSessionCount: number;
   reducedMotion: boolean;
   onOpenStudio: (hash?: string) => void;
-}) {
+}>) {
   const mic = useMicrophone();
   return (
     <section className="stack" data-testid="landing-cadence-preview">

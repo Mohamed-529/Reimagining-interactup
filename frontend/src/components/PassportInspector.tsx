@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { mintMyPassport, verifyGrowthPassport } from '../lib/api';
 import type { VerifiedPassportSnapshot } from '../types/passport';
@@ -22,7 +22,7 @@ export function PassportInspector({
   reducedMotion,
   externalPassport,
   onPassportUpdated,
-}: PassportInspectorProps): ReactNode {
+}: PassportInspectorProps) {
   const [localStatus, setLocalStatus] = useState<LocalStatus>('idle');
   const [offlineMessage, setOfflineMessage] = useState<string>('');
 
@@ -78,6 +78,10 @@ export function PassportInspector({
     ? rawBadges
     : [...DEFAULT_PUBLIC_PREVIEW.circle_badges];
 
+  const verifiedLabel =
+    externalPassport?.source === 'speaker-booth'
+      ? 'ES256 · SPEAKER BOOTH MINTED'
+      : 'ES256 VERIFIED';
   return (
     <section className="panel" aria-labelledby="passport-section-heading">
       <div className="section-header">
@@ -109,11 +113,7 @@ export function PassportInspector({
           <div className="claim-card-header">
             <h3 className="claim-card-title">Recruiter-Visible Claims</h3>
             <span className="badge badge-verified" data-testid="passport-verified-badge">
-              {isVerified
-                ? externalPassport.source === 'speaker-booth'
-                  ? 'ES256 · SPEAKER BOOTH MINTED'
-                  : 'ES256 VERIFIED'
-                : 'DISCLOSED SET'}
+              {isVerified ? verifiedLabel : 'DISCLOSED SET'}
             </span>
           </div>
           <ul className="claim-list">

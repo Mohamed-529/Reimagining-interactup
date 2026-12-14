@@ -52,11 +52,8 @@ class OrbitalWebGLBoundary extends Component<BoundaryProps, BoundaryState> {
     // Gracefully fall back to 2D accessible orbital node map when WebGL fails.
   }
 
-  public override render(): ReactNode {
-    if (this.state.hasError) {
-      return this.props.fallback;
-    }
-    return this.props.children;
+  public override render() {
+    return <>{this.state.hasError ? this.props.fallback : this.props.children}</>;
   }
 }
 
@@ -70,7 +67,7 @@ function AccessibleOrbital2DMap({
   selectedCircleId,
   onSelectCircle,
   reasonLabel,
-}: AccessibleOrbital2DMapProps): ReactNode {
+}: AccessibleOrbital2DMapProps) {
   return (
     <div className="orbital-2d-fallback" data-testid="orbital-2d-fallback">
       <svg
@@ -147,7 +144,7 @@ export function OrbitalCircleGraph({
   motionBudget,
   joinedCircles,
   onToggleJoinCircle,
-}: OrbitalCircleGraphProps): ReactNode {
+}: OrbitalCircleGraphProps) {
   const [selectedCircleId, setSelectedCircleId] = useState<CircleId>('fluency-debates');
   const [hoveredCircleId, setHoveredCircleId] = useState<CircleId | null>(null);
   const [prefer2DView, setPrefer2DView] = useState<boolean>(motionBudget.reducedMotion);
@@ -182,7 +179,11 @@ export function OrbitalCircleGraph({
   }, []);
 
   const show2D = prefer2DView || !hasWebGL;
-  const runContinuous3DLoop = motionBudget.shouldAnimate3D && canvasInView && hardwareAcceleratedWebGL;
+  const toggleLabel = show2D ? 'Return to 3D Stage' : 'Switch to 2D Accessible Map';
+  const sphereHint =
+    hoveredCircleId !== null ? 'Click sphere to select' : 'Click any sphere to inspect';
+  const runContinuous3DLoop =
+    motionBudget.shouldAnimate3D && canvasInView && hardwareAcceleratedWebGL;
 
   const activateByIndex = (nextIndex: number): void => {
     const nextId = CIRCLE_ORDER[nextIndex];
@@ -193,7 +194,10 @@ export function OrbitalCircleGraph({
     tabRefs.current[nextId]?.focus();
   };
 
-  const handleSelectorKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number): void => {
+  const handleSelectorKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number,
+  ): void => {
     const total = CIRCLE_ORDER.length;
     if (event.key === 'ArrowRight') {
       event.preventDefault();
@@ -222,7 +226,8 @@ export function OrbitalCircleGraph({
     />
   );
 
-  const previewCircle = hoveredCircleId !== null ? INTERACTUP_CIRCLES[hoveredCircleId] : selectedCircle;
+  const previewCircle =
+    hoveredCircleId !== null ? INTERACTUP_CIRCLES[hoveredCircleId] : selectedCircle;
 
   return (
     <section
@@ -237,8 +242,8 @@ export function OrbitalCircleGraph({
             Explore the 5 InteractUp Learning Circles
           </h2>
           <p className="section-subtitle">
-            Choose a circle to see a sample activity and save your membership. Live schedules are confirmed
-            separately.
+            Choose a circle to see a sample activity and save your membership. Live schedules are
+            confirmed separately.
           </p>
         </div>
 
@@ -251,11 +256,7 @@ export function OrbitalCircleGraph({
             setPrefer2DView((current) => !current);
           }}
         >
-          {!hasWebGL
-            ? '2D Map Active (WebGL Unavailable)'
-            : show2D
-              ? 'Return to 3D Stage'
-              : 'Switch to 2D Accessible Map'}
+          {!hasWebGL ? '2D Map Active (WebGL Unavailable)' : toggleLabel}
         </button>
       </div>
 
@@ -285,7 +286,11 @@ export function OrbitalCircleGraph({
                 handleSelectorKeyDown(event, index);
               }}
             >
-              <span className="circle-dot" style={{ backgroundColor: circle.accentHex }} aria-hidden="true" />
+              <span
+                className="circle-dot"
+                style={{ backgroundColor: circle.accentHex }}
+                aria-hidden="true"
+              />
               <span>{circle.shortName}</span>
               {circleJoined && <span className="circle-joined-tag">JOINED</span>}
             </button>
@@ -334,11 +339,7 @@ export function OrbitalCircleGraph({
               </span>
             </div>
             <span className="stage-tooltip-hint">
-              {motionBudget.reducedMotion
-                ? 'Reduced motion'
-                : hoveredCircleId !== null
-                  ? 'Click sphere to select'
-                  : 'Click any sphere to inspect'}
+              {motionBudget.reducedMotion ? 'Reduced motion' : sphereHint}
             </span>
           </div>
         </div>
@@ -354,7 +355,9 @@ export function OrbitalCircleGraph({
           testId="circle-detail-hud"
         >
           <div className="circle-hud-top">
-            <span className="badge badge-cyan">EXAMPLE · {selectedCircle.durationLabel.toUpperCase()}</span>
+            <span className="badge badge-cyan">
+              EXAMPLE · {selectedCircle.durationLabel.toUpperCase()}
+            </span>
             <span className="badge badge-verified">{isJoined ? 'JOINED' : 'NOT JOINED'}</span>
           </div>
 

@@ -44,7 +44,7 @@ interface ProceduralRigProps {
   readonly animate: boolean;
 }
 
-function ProceduralNexusRig({ colors, animate }: ProceduralRigProps): ReactNode {
+function ProceduralNexusRig({ colors, animate }: ProceduralRigProps) {
   const rigRef = useRef<Group>(null);
   const coreRef = useRef<Mesh>(null);
   const orbitRingRef = useRef<Mesh>(null);
@@ -146,15 +146,12 @@ class WebGLStageBoundary extends Component<StageBoundaryProps, StageBoundaryStat
     // Gracefully fall back to procedural SVG schematic when WebGL context is unavailable.
   }
 
-  public override render(): ReactNode {
-    if (this.state.hasError) {
-      return this.props.fallback;
-    }
-    return this.props.children;
+  public override render() {
+    return <>{this.state.hasError ? this.props.fallback : this.props.children}</>;
   }
 }
 
-function ProceduralSvgFallback({ colors }: { readonly colors: StageColors }): ReactNode {
+function ProceduralSvgFallback({ colors }: { readonly colors: StageColors }) {
   return (
     <div className="stage-fallback" role="img" aria-label="Low-poly Nexus geometric diagram">
       <div>
@@ -194,7 +191,7 @@ export function SpatialStage({
   activeAudience,
   animate,
   motionReason,
-}: SpatialStageProps): ReactNode {
+}: SpatialStageProps) {
   const webglAvailable = useMemo(() => detectWebGLSupport(), []);
   const colors = AUDIENCE_PALETTE[activeAudience];
   const fallback = <ProceduralSvgFallback colors={colors} />;

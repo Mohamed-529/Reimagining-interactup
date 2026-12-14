@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 
 interface DaylightPillarsSectionProps {
@@ -73,7 +73,7 @@ export function DaylightPillarsSection({
   joinedCirclesCount,
   streakCount,
   onOpenStudio,
-}: DaylightPillarsSectionProps): ReactNode {
+}: DaylightPillarsSectionProps) {
   const [expandedId, setExpandedId] = useState<PillarId>('speaking-studio');
 
   const resolveLiveMetric = (id: PillarId): string => {

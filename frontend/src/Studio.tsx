@@ -103,9 +103,8 @@ function useChanges(
     if (!state) return;
     queue.current = queue.current.then(async () => {
       try {
-        const result = circle
-          ? await updateMyCircle(circle, state.joined_circles.includes(circle) ? 'leave' : 'join')
-          : await pauseMyStreak();
+        const action = circle && state.joined_circles.includes(circle) ? 'leave' : 'join';
+        const result = circle ? await updateMyCircle(circle, action) : await pauseMyStreak();
         sequence.current++;
         update(result);
         setDirty(true);
@@ -146,7 +145,7 @@ function useWorkspace({ user, signIn }: Member) {
     revoke,
   };
 }
-function Banner({ member }: { member: Member }) {
+function Banner({ member }: Readonly<{ member: Member }>) {
   return (
     <section className="studio-banner">
       <div className="studio-banner-copy">
@@ -229,7 +228,7 @@ function Credentials({
     </>
   );
 }
-function Tools({ member, workspace: w }: ToolProps) {
+function Tools({ member, workspace: w }: Readonly<ToolProps>) {
   const [audience, setAudience] = useState<AudienceId>('students');
   const motionBudget = useBatteryAdaptiveMotion();
   const studentName = member.user?.display_alias ?? 'Guest';
@@ -263,7 +262,7 @@ function Tools({ member, workspace: w }: ToolProps) {
     </>
   );
 }
-function Previews({ member, w }: { member: Member; w: ReturnType<typeof useWorkspace> }) {
+function Previews({ member, w }: Readonly<{ member: Member; w: ReturnType<typeof useWorkspace> }>) {
   const motion = useBatteryAdaptiveMotion();
   const open = (hash?: string) => {
     if (hash === '#recruiter-portal-section') {
@@ -299,7 +298,7 @@ function Previews({ member, w }: { member: Member; w: ReturnType<typeof useWorks
     </details>
   );
 }
-export default function Studio(member: Member) {
+export default function Studio(member: Readonly<Member>) {
   const w = useWorkspace(member);
   return (
     <div className="main-studio">

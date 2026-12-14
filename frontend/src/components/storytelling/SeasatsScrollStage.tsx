@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import { type CSSProperties, useEffect, useRef } from 'react';
 import { motion, useMotionValueEvent, useScroll } from 'framer-motion';
 import { AUDIENCE_PROFILES } from '../../data/audiences';
 import type { MotionBudgetState } from '../../hooks/useBatteryAdaptiveMotion';
@@ -61,6 +61,13 @@ const HERO_EDITORIAL_COPY: Record<AudienceId, HeroDisplayCopy> = {
 
 const MINI_WAVE_BARS: readonly number[] = [24, 48, 76, 94, 62, 88, 100, 70, 92, 54, 78, 42, 26];
 
+function amberAt(progress: number) {
+  if (progress < 0.3) return 0.001;
+  if (progress < 0.52) return 0.001 + ((progress - 0.3) / 0.22) * 0.999;
+  if (progress < 0.68) return 1;
+  return Math.max(0.001, 1 - (progress - 0.68) / 0.2);
+}
+
 export function SeasatsScrollStage({
   activeAudience,
   motionBudget,
@@ -70,7 +77,7 @@ export function SeasatsScrollStage({
   savedSessionCount,
   onOpenAuthModal,
   onOpenStudio,
-}: SeasatsScrollStageProps): ReactNode {
+}: SeasatsScrollStageProps) {
   const stageRef = useRef<HTMLElement>(null);
   const scrollProgressRef = useRef<number>(0);
   const isInViewRef = useRef<boolean>(true);
@@ -113,14 +120,7 @@ export function SeasatsScrollStage({
     const progress = Math.max(0, Math.min(1, latest));
     scrollProgressRef.current = progress;
 
-    const amberOpacity =
-      progress < 0.3
-        ? 0.001
-        : progress < 0.52
-          ? 0.001 + ((progress - 0.3) / 0.22) * 0.999
-          : progress < 0.68
-            ? 1
-            : Math.max(0.001, 1 - (progress - 0.68) / 0.2);
+    const amberOpacity = amberAt(progress);
 
     const obsidianOpacity =
       progress < 0.66 ? 0.001 : Math.min(1, 0.001 + ((progress - 0.66) / 0.24) * 0.999);
@@ -276,7 +276,10 @@ export function SeasatsScrollStage({
         </div>
 
         {/* 2. PINNED SCROLL-CHOREOGRAPHED CHAPTERS — Borderless Hairline HUD Callouts */}
-        <div className="container seasats-hud-chapters" aria-label="Pinned platform telemetry chapters">
+        <div
+          className="container seasats-hud-chapters"
+          aria-label="Pinned platform telemetry chapters"
+        >
           {/* Chapter 01 — SPEAK (Students): Floating HUD on Right, 3D Artifact Panned Left */}
           <div id="chapter-speak" className="hud-chapter-band hud-align-right">
             <article className="hud-callout" data-testid="pip-speaker-booth">
@@ -286,8 +289,8 @@ export function SeasatsScrollStage({
               </div>
               <h2 className="hud-chapter-title">Live 30s Speech &amp; Cadence Telemetry</h2>
               <p className="hud-chapter-copy">
-                Step onto a calm, private audio stage. Real-time pacing, filler detection, and
-                five deterministic evidence checks turn everyday rehearsal into earned mastery.
+                Step onto a calm, private audio stage. Real-time pacing, filler detection, and five
+                deterministic evidence checks turn everyday rehearsal into earned mastery.
               </p>
 
               <div className="hud-wave-strip" aria-hidden="true">

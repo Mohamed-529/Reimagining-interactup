@@ -76,11 +76,11 @@ class TotemCanvasBoundary extends Component<{ readonly children: ReactNode }, To
     // Gracefully fall back to architectural SVG centerpiece
   }
 
-  override render(): ReactNode {
+  override render() {
     if (this.state.hasError) {
       return null;
     }
-    return this.props.children;
+    return <>{this.props.children}</>;
   }
 }
 
@@ -94,7 +94,7 @@ function AcousticPassportTotemRig({
   activeAudience,
   scrollProgressRef,
   isInViewRef,
-}: TotemRigProps): ReactNode {
+}: TotemRigProps) {
   const rootRef = useRef<Group>(null);
   const ringOuterRef = useRef<Mesh>(null);
   const ringInnerRef = useRef<Mesh>(null);
@@ -137,9 +137,9 @@ function AcousticPassportTotemRig({
 
     // SEASATS-style scroll-scrubbed camera & artifact choreography:
     // Hero (center, calm) -> 01 SPEAK (left, zoomed) -> 02 GROW (right) -> 03 VERIFY (left-center)
-    let targetX = 0;
-    let targetY = -0.04;
-    let targetScale = 0.96;
+    let targetX: number;
+    let targetY: number;
+    let targetScale: number;
 
     if (progress < 0.26) {
       const t = progress / 0.26;
@@ -249,7 +249,7 @@ function ArchitecturalTotemFallback({
   readonly activeAudience: AudienceId;
   readonly fallbackMoverRef: { current: HTMLDivElement | null };
   readonly allowMotion: boolean;
-}): ReactNode {
+}) {
   const palette = MODE_PALETTE[activeAudience];
 
   return (
@@ -359,7 +359,7 @@ export function AcousticTotem3D({
   fallbackMoverRef,
   isInViewRef,
   allowMotion,
-}: AcousticTotem3DProps): ReactNode {
+}: AcousticTotem3DProps) {
   const hasHardwareWebGL = useMemo(() => isHardwareWebGLAvailable(), []);
 
   if (!hasHardwareWebGL || !allowMotion) {

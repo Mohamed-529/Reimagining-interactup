@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface DecryptedTextProps {
   readonly text: string;
@@ -21,7 +21,7 @@ export function DecryptedText({
   reducedMotion,
   className = '',
   testId,
-}: DecryptedTextProps): ReactNode {
+}: DecryptedTextProps) {
   const [rendered, setRendered] = useState<string>(text);
 
   useEffect(() => {

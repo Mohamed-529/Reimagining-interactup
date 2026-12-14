@@ -41,7 +41,7 @@ function Positions({ labels, failed }: { labels: RefObject<HTMLDivElement | null
   });
   return null;
 }
-function Nodes({ active, select }: Props) {
+function Nodes({ active, select }: Readonly<Props>) {
   const mesh = useRef<InstancedMesh>(null);
   const edges = useMemo(
     () => coordinates.flatMap((p, i) => [centre, p, coordinates[(i + 1) % goals.length] ?? centre, p]),
@@ -79,7 +79,7 @@ function Nodes({ active, select }: Props) {
     </>
   );
 }
-export default function Space(props: Props) {
+export default function Space(props: Readonly<Props>) {
   const labels = useRef<HTMLDivElement>(null);
   return (
     <div className="space">

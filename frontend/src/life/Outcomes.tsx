@@ -2,7 +2,7 @@ import { time } from './format';
 import { useState } from 'react';
 import { Field, Load, Write } from './Forms';
 import type { Metrics, Alert, Preferences, Ticket, Certificate } from './types';
-function Meter({ name, n, total }: { name: string; n: number; total: number }) {
+function Meter({ name, n, total }: Readonly<{ name: string; n: number; total: number }>) {
   return (
     <label>
       {name} · {n} of {total} {total > 0 && '(' + String(Math.round((100 * n) / total)) + '%)'}
@@ -10,7 +10,7 @@ function Meter({ name, n, total }: { name: string; n: number; total: number }) {
     </label>
   );
 }
-export function Impact({ org }: { org?: string }) {
+export function Impact({ org }: Readonly<{ org?: string }>) {
   const [dates, set] = useState({ start: '2020-01-01', end: new Date().toISOString().slice(0, 10) });
   return (
     <section className="sheet stack">
@@ -108,7 +108,7 @@ export function Inbox() {
     </section>
   );
 }
-export function Award({ code }: { code: string }) {
+export function Award({ code }: Readonly<{ code: string }>) {
   return (
     <Load<Certificate> path={'certificate/' + encodeURIComponent(code)}>
       {(c) => (
@@ -123,7 +123,7 @@ export function Award({ code }: { code: string }) {
     </Load>
   );
 }
-function Pass({ ticket: t, reload }: { ticket: Ticket; reload: () => void }) {
+function Pass({ ticket: t, reload }: Readonly<{ ticket: Ticket; reload: () => void }>) {
   const p = t.participant;
   const [ref, token] = location.hash.slice(1).split('.');
   return (

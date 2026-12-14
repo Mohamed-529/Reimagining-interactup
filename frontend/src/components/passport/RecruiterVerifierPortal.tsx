@@ -1,10 +1,4 @@
-import {
-  type PointerEvent,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { INTERACTUP_CIRCLES } from '../../data/circles';
 import {
@@ -72,7 +66,7 @@ export function RecruiterVerifierPortal({
   onBeforeMint,
   onPassportUpdated,
   onPassportRevoked,
-}: RecruiterVerifierPortalProps): ReactNode {
+}: RecruiterVerifierPortalProps) {
   const [tokenInput, setTokenInput] = useState<string>('');
   const [verifiedToken, setVerifiedToken] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<'none' | 'minting' | 'verifying' | 'revoking'>(
@@ -80,9 +74,6 @@ export function RecruiterVerifierPortal({
   );
   const [recruiterResult, setRecruiterResult] = useState<PassportVerifyResponse | null>(null);
   const [verifyError, setVerifyError] = useState<string | null>(null);
-  const [streakNote, setStreakNote] = useState<string>(
-    'Complete verified Speaking Studio runs to climb rungs, or trigger Pause-on-Loss to protect your progress.',
-  );
   const prevAuthRef = useRef<{ readonly isAuthenticated: boolean; readonly studentId: string }>({
     isAuthenticated,
     studentId,
@@ -116,16 +107,12 @@ export function RecruiterVerifierPortal({
     const prev = prevAuthRef.current;
     prevAuthRef.current = { isAuthenticated, studentId };
     const signedOut = prev.isAuthenticated && !isAuthenticated;
-    const switchedAccount =
-      prev.isAuthenticated && isAuthenticated && prev.studentId !== studentId;
+    const switchedAccount = prev.isAuthenticated && isAuthenticated && prev.studentId !== studentId;
     if (signedOut || switchedAccount) {
       setTokenInput('');
       setVerifiedToken(null);
       setRecruiterResult(null);
       setVerifyError(null);
-      setStreakNote(
-        'Complete verified Speaking Studio runs to climb rungs, or trigger Pause-on-Loss to protect your progress.',
-      );
     }
   }, [isAuthenticated, studentId]);
 
@@ -181,10 +168,7 @@ export function RecruiterVerifierPortal({
       : fluencyTier;
 
   const combinedLocalBadges = Array.from(
-    new Set([
-      ...earnedBadges,
-      ...joinedCircles.map((id) => INTERACTUP_CIRCLES[id].badgeLabel),
-    ]),
+    new Set([...earnedBadges, ...joinedCircles.map((id) => INTERACTUP_CIRCLES[id].badgeLabel)]),
   );
 
   const mintCurrentCandidatePassport = async (): Promise<VerifiedPassportSnapshot> => {
@@ -198,7 +182,8 @@ export function RecruiterVerifierPortal({
 
   const handleMintButtonClick = async (): Promise<void> => {
     if (!isAuthenticated) {
-      const prompt = 'Create a free student account or sign in to issue a verified Growth Passport.';
+      const prompt =
+        'Create a free student account or sign in to issue a verified Growth Passport.';
       setVerifyError(prompt);
       if (!isSignedIn) {
         onRequireAuth?.('register', prompt);
@@ -318,22 +303,15 @@ export function RecruiterVerifierPortal({
   const ownHolderName = studentName.trim().length > 0 ? studentName.trim() : 'Guest Builder';
   const verifiedHolderName = activeVerified?.display_alias ?? ownHolderName;
   const displayHolderRole = studentRole.trim() || 'Student Workspace';
-  const displayFluency =
-    verifiedClaims !== undefined && typeof verifiedClaims['fluency_tier'] === 'string'
-      ? verifiedClaims['fluency_tier']
-      : activeFluencyTier;
-  const displayStreak =
-    verifiedClaims !== undefined && typeof verifiedClaims['streak_count'] === 'number'
-      ? String(verifiedClaims['streak_count'])
-      : String(streakCount);
-  const displayPoints =
-    verifiedClaims !== undefined && typeof verifiedClaims['appreciation_points'] === 'number'
-      ? String(verifiedClaims['appreciation_points'])
-      : String(appreciationPoints);
-  const rawBadges = verifiedClaims?.['circle_badges'];
-  const displayBadges = Array.isArray(rawBadges) ? rawBadges : combinedLocalBadges;
+  const { displayFluency, displayStreak, displayPoints, displayBadges } = displayClaims(
+    verifiedClaims,
+    activeFluencyTier,
+    streakCount,
+    appreciationPoints,
+    combinedLocalBadges,
+  );
 
-  const isOwnPassportIssued = externalPassport !== null;
+  const unverifiedLabel = verifyError !== null ? 'Verification Failed' : 'Preview';
   const canRevokeActive =
     isAuthenticated &&
     externalPassport !== null &&
@@ -399,11 +377,7 @@ export function RecruiterVerifierPortal({
                   </p>
                 </div>
                 <span className="badge badge-verified" data-testid="passport-verified-badge">
-                  {isOwnPassportIssued
-                    ? externalPassport.source === 'speaker-booth'
-                      ? 'Verified · Speaking Badge'
-                      : 'Verified Credential'
-                    : 'Ready to Issue'}
+                  {credentialLabel(externalPassport)}
                 </span>
               </div>
 
@@ -434,60 +408,12 @@ export function RecruiterVerifierPortal({
           </div>
 
           {/* Stationary Pause-on-Loss Streak Protection Deck */}
-          <div className="streak-sim-box" aria-label="Pause-on-Loss Streak Controls">
-            <div className="streak-sim-top">
-              <span className="metric-label">Pause-on-Loss Streak Protection</span>
-              <span
-                className={streakPaused ? 'badge badge-cyan' : 'badge badge-verified'}
-                data-testid="streak-status-badge"
-              >
-                {streakPaused ? 'Paused · Rung Protected' : 'Active Momentum'}
-              </span>
-            </div>
-
-            <div className="streak-rungs" aria-label="Streak ladder milestones">
-              {LADDER_RUNGS.map((rung) => {
-                const unlocked = streakCount >= rung.days;
-                return (
-                  <div
-                    key={rung.days}
-                    className={`streak-rung${unlocked ? ' streak-rung-unlocked' : ''}`}
-                  >
-                    <span>{rung.label}</span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="streak-sim-actions">
-              <a
-                href="#speaker-booth-section"
-                className="btn btn-primary"
-                data-testid="practice-for-streak-link"
-              >
-                Practice to Grow Streak
-              </a>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                data-testid="pause-on-loss-button"
-                disabled={isSignedIn && !isAuthenticated}
-                onClick={() => {
-                  onPauseOnLoss();
-                  if (isAuthenticated) {
-                    setStreakNote(
-                      `Pause-on-Loss active: your ${String(streakCount)}-day rung stays protected with zero reset penalty.`,
-                    );
-                  }
-                }}
-              >
-                Pause on Loss (Hold Rung)
-              </button>
-            </div>
-            <p className="streak-sim-note" data-testid="streak-sim-note">
-              {streakNote}
-            </p>
-          </div>
+          <StreakControls
+            streakPaused={streakPaused}
+            streakCount={streakCount}
+            onPauseOnLoss={onPauseOnLoss}
+            disabled={isSignedIn && !isAuthenticated}
+          />
         </div>
 
         {/* Right Column: Company / Recruiter Credential Verification */}
@@ -574,11 +500,7 @@ export function RecruiterVerifierPortal({
                   Shared with Recruiters &middot; {verifiedHolderName}
                 </h4>
                 <span className="badge badge-verified" data-testid="recruiter-status-pill">
-                  {activeVerified !== null
-                    ? 'Verified Authentic'
-                    : verifyError !== null
-                      ? 'Verification Failed'
-                      : 'Preview'}
+                  {activeVerified !== null ? 'Verified Authentic' : unverifiedLabel}
                 </span>
               </div>
               <ul className="claim-list">
@@ -661,4 +583,96 @@ export function RecruiterVerifierPortal({
       </div>
     </section>
   );
+}
+
+function StreakControls({
+  streakPaused,
+  streakCount,
+  onPauseOnLoss,
+  disabled,
+}: Pick<RecruiterVerifierPortalProps, 'streakPaused' | 'streakCount' | 'onPauseOnLoss'> & {
+  readonly disabled: boolean;
+}) {
+  const streakNote = streakPaused
+    ? `Pause-on-Loss active: your ${String(streakCount)}-day rung stays protected with zero reset penalty.`
+    : 'Complete verified Speaking Studio runs to climb rungs, or trigger Pause-on-Loss to protect your progress.';
+  return (
+    <div className="streak-sim-box" aria-label="Pause-on-Loss Streak Controls">
+      <div className="streak-sim-top">
+        <span className="metric-label">Pause-on-Loss Streak Protection</span>
+        <span
+          className={streakPaused ? 'badge badge-cyan' : 'badge badge-verified'}
+          data-testid="streak-status-badge"
+        >
+          {streakPaused ? 'Paused · Rung Protected' : 'Active Momentum'}
+        </span>
+      </div>
+
+      <div className="streak-rungs" aria-label="Streak ladder milestones">
+        {LADDER_RUNGS.map((rung) => {
+          const unlocked = streakCount >= rung.days;
+          return (
+            <div
+              key={rung.days}
+              className={`streak-rung${unlocked ? ' streak-rung-unlocked' : ''}`}
+            >
+              <span>{rung.label}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="streak-sim-actions">
+        <a
+          href="#speaker-booth-section"
+          className="btn btn-primary"
+          data-testid="practice-for-streak-link"
+        >
+          Practice to Grow Streak
+        </a>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          data-testid="pause-on-loss-button"
+          disabled={disabled}
+          onClick={onPauseOnLoss}
+        >
+          Pause on Loss (Hold Rung)
+        </button>
+      </div>
+      <p className="streak-sim-note" data-testid="streak-sim-note">
+        {streakNote}
+      </p>
+    </div>
+  );
+}
+
+function displayClaims(
+  verifiedClaims: PassportVerifyResponse['disclosed_claims'] | undefined,
+  activeFluencyTier: FluencyTier,
+  streakCount: number,
+  appreciationPoints: number,
+  combinedLocalBadges: readonly string[],
+) {
+  const displayFluency =
+    verifiedClaims !== undefined && typeof verifiedClaims['fluency_tier'] === 'string'
+      ? verifiedClaims['fluency_tier']
+      : activeFluencyTier;
+  const displayStreak =
+    verifiedClaims !== undefined && typeof verifiedClaims['streak_count'] === 'number'
+      ? String(verifiedClaims['streak_count'])
+      : String(streakCount);
+  const displayPoints =
+    verifiedClaims !== undefined && typeof verifiedClaims['appreciation_points'] === 'number'
+      ? String(verifiedClaims['appreciation_points'])
+      : String(appreciationPoints);
+  const rawBadges = verifiedClaims?.['circle_badges'];
+  const displayBadges = Array.isArray(rawBadges) ? rawBadges : combinedLocalBadges;
+
+  return { displayFluency, displayStreak, displayPoints, displayBadges };
+}
+
+function credentialLabel(passport: VerifiedPassportSnapshot | null) {
+  if (!passport) return 'Ready to Issue';
+  return passport.source === 'speaker-booth' ? 'Verified · Speaking Badge' : 'Verified Credential';
 }

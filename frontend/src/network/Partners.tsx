@@ -5,7 +5,7 @@ import { useBrief, guidance } from './partnersFlow';
 
 const steps = ['Your organisation', 'Programme brief', 'Contact & consent'];
 type Flow = ReturnType<typeof useBrief>;
-function Organisation({ field }: Flow) {
+function Organisation({ field }: Readonly<Flow>) {
   return (
     <>
       <label>
@@ -31,7 +31,7 @@ function Organisation({ field }: Flow) {
     </>
   );
 }
-function Programme({ field, brief }: Flow) {
+function Programme({ field, brief }: Readonly<Flow>) {
   return (
     <>
       <label>
@@ -64,7 +64,7 @@ function Programme({ field, brief }: Flow) {
     </>
   );
 }
-function Contact({ field, brief }: Flow) {
+function Contact({ field, brief }: Readonly<Flow>) {
   return (
     <>
       <div className="summary">
@@ -90,8 +90,9 @@ function Contact({ field, brief }: Flow) {
     </>
   );
 }
-function Builder({ flow }: { flow: Flow }) {
+function Builder({ flow }: Readonly<{ flow: Flow }>) {
   const { step, write, back, advance, heading } = flow;
+  const Step = [Organisation, Programme, Contact][step] ?? Contact;
   if (write.result && confirmed(write.result, 'E'))
     return (
       <section className="sheet" role="status">
@@ -119,7 +120,7 @@ function Builder({ flow }: { flow: Flow }) {
         {steps[step]}
       </h2>
       <fieldset key={step} className="stack" disabled={write.busy}>
-        {step === 0 ? <Organisation {...flow} /> : step === 1 ? <Programme {...flow} /> : <Contact {...flow} />}
+        <Step {...flow} />
       </fieldset>
       <div className="actions">
         {step > 0 && (

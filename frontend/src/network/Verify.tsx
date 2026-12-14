@@ -63,12 +63,16 @@ export default function Verify() {
   );
 }
 
-function Result({ busy, error, valid }: Pick<ReturnType<typeof useVerification>, 'busy' | 'error' | 'valid'>) {
+function Result({
+  busy,
+  error,
+  valid,
+}: Readonly<Pick<ReturnType<typeof useVerification>, 'busy' | 'error' | 'valid'>>) {
+  const failure = error ? 'Verification failed' : 'Not verified';
+  const result = valid ? 'Verified Authentic' : failure;
   return (
     <aside className="sheet" aria-live="polite">
-      <h2 data-testid="recruiter-status-pill">
-        {busy ? 'Checking…' : valid ? 'Verified Authentic' : error ? 'Verification failed' : 'Not verified'}
-      </h2>
+      <h2 data-testid="recruiter-status-pill">{busy ? 'Checking…' : result}</h2>
       {valid && (
         <div data-testid="verified-sd-jwt-output">
           <h3>{valid.display_alias}</h3>
