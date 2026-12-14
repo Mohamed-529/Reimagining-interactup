@@ -74,19 +74,58 @@ function Review({ item, reload }: Readonly<{ item: RecordItem; reload: () => voi
           </li>
         ))}
       </ol>
-      <Decision item={item} reload={reload} />{' '}
+      <Decision key={item.status} item={item} reload={reload} />{' '}
     </details>
   );
 }
 function Queue({ applications }: Readonly<{ applications: boolean }>) {
+  const [confirmation, confirmUpdate] = useState('');
+  const [pending, filter] = useState(false);
+  const [query, search] = useState('');
   const [offset, setOffset] = useState(0);
   const { data, error, retry } = useData<RecordItem[]>(
     '/admin/intake?kind=' + (applications ? 'application' : 'enquiry') + '&offset=' + String(offset),
   );
   if (error) return <ErrorBox message={error} retry={retry} />;
   if (!data) return <Loading />;
+  const actionable = data.filter((item) => item.actions.length > 0);
+  const visible = (pending ? actionable : data).filter((item) =>
+    [item.reference, item.kind === 'enquiry' ? item.organisation : item.title]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
   return (
     <>
+      {confirmation && (
+        <p role="status" className="receipt">
+          {confirmation}
+        </p>
+      )}
+      <div className="queue-tools">
+        <label>
+          Find on this page
+          <input
+            type="search"
+            placeholder="Reference, title or organisation"
+            value={query}
+            onChange={(e) => {
+              search(e.target.value);
+            }}
+          />
+        </label>
+        <button
+          aria-pressed={pending}
+          onClick={() => {
+            filter(!pending);
+          }}
+        >
+          Actionable · {actionable.length}
+        </button>
+        <span role="status">
+          {visible.length} of {data.length} shown
+        </span>
+      </div>
       <div className="row">
         <p role="status">
           {data.length
@@ -97,8 +136,15 @@ function Queue({ applications }: Readonly<{ applications: boolean }>) {
           Refresh queue
         </button>
       </div>
-      {data.map((item) => (
-        <Review key={item.reference} item={item} reload={retry} />
+      {visible.map((item) => (
+        <Review
+          key={item.reference}
+          item={item}
+          reload={() => {
+            confirmUpdate('Status saved for ' + item.reference);
+            retry();
+          }}
+        />
       ))}
       <div className="actions">
         {offset > 0 && (
@@ -259,7 +305,7 @@ function Catalogue() {
 export default function Admin(member: Readonly<Member>) {
   const [section, set] = useState<(typeof sections)[number]>('Enquiries');
   return (
-    <div className="wrap page">
+    <div className="wrap page operations">
       <Intro label="Administration" title="Review workspace">
         Manage submissions and programme publication.
       </Intro>

@@ -88,12 +88,16 @@ export function Empty({
 }
 export function Missing() {
   return (
-    <div className="wrap page">
+    <div className="wrap page lost">
+      <Icon name="compass" size={100} />
       <Intro label="404 · Page not found" title="Lost the thread?">
         This page may have moved or the opportunity may have closed.
       </Intro>
       <a className="action" href="/explore">
         Explore opportunities <Icon />
+      </a>{' '}
+      <a className="link" href="/">
+        Return home <Icon />
       </a>
     </div>
   );

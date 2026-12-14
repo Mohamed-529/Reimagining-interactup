@@ -1,12 +1,7 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { INTERACTUP_CIRCLES } from '../../data/circles';
-import {
-  ApiRequestError,
-  mintMyPassport,
-  revokeGrowthPassport,
-  verifyGrowthPassport,
-} from '../../lib/api';
+import { ApiRequestError, mintMyPassport, revokeGrowthPassport, verifyGrowthPassport } from '../../lib/api';
 import type {
   CircleId,
   FluencyTier,
@@ -17,7 +12,10 @@ import { BorderBeam } from '../ui/BorderBeam';
 import { DecryptedText } from '../ui/DecryptedText';
 import { SpotlightCard } from '../ui/SpotlightCard';
 
+import { Share, Evidence } from './Share';
+import type { AchievementRecordResponse } from '../../types/passport';
 interface RecruiterVerifierPortalProps {
+  readonly records: readonly AchievementRecordResponse[];
   readonly isAuthenticated: boolean;
   readonly isSignedIn?: boolean;
   readonly onRequireAuth?: (mode: 'register' | 'login', message?: string) => void;
@@ -57,6 +55,7 @@ export function RecruiterVerifierPortal({
   reducedMotion,
   joinedCircles,
   earnedBadges,
+  records,
   externalPassport,
   streakCount,
   streakPaused,
@@ -69,9 +68,7 @@ export function RecruiterVerifierPortal({
 }: RecruiterVerifierPortalProps) {
   const [tokenInput, setTokenInput] = useState<string>('');
   const [verifiedToken, setVerifiedToken] = useState<string | null>(null);
-  const [busyAction, setBusyAction] = useState<'none' | 'minting' | 'verifying' | 'revoking'>(
-    'none',
-  );
+  const [busyAction, setBusyAction] = useState<'none' | 'minting' | 'verifying' | 'revoking'>('none');
   const [recruiterResult, setRecruiterResult] = useState<PassportVerifyResponse | null>(null);
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const prevAuthRef = useRef<{ readonly isAuthenticated: boolean; readonly studentId: string }>({
@@ -135,9 +132,7 @@ export function RecruiterVerifierPortal({
         .catch(() => {
           setVerifiedToken(null);
           setRecruiterResult(null);
-          setVerifyError(
-            'Shared Growth Passport URL token failed verification, expired, or was revoked.',
-          );
+          setVerifyError('Shared Growth Passport URL token failed verification, expired, or was revoked.');
         });
     }
   }, []);
@@ -182,8 +177,7 @@ export function RecruiterVerifierPortal({
 
   const handleMintButtonClick = async (): Promise<void> => {
     if (!isAuthenticated) {
-      const prompt =
-        'Create a free student account or sign in to issue a verified Growth Passport.';
+      const prompt = 'Create a free student account or sign in to issue a verified Growth Passport.';
       setVerifyError(prompt);
       if (!isSignedIn) {
         onRequireAuth?.('register', prompt);
@@ -195,9 +189,7 @@ export function RecruiterVerifierPortal({
     try {
       await mintCurrentCandidatePassport();
     } catch {
-      setVerifyError(
-        'Credential service is temporarily unavailable. Please verify your session and retry.',
-      );
+      setVerifyError('Credential service is temporarily unavailable. Please verify your session and retry.');
     } finally {
       setBusyAction('none');
     }
@@ -228,9 +220,7 @@ export function RecruiterVerifierPortal({
     } catch {
       setVerifiedToken(null);
       setRecruiterResult(null);
-      setVerifyError(
-        'Could not issue or verify the candidate credential right now. Please try again.',
-      );
+      setVerifyError('Could not issue or verify the candidate credential right now. Please try again.');
     } finally {
       setBusyAction('none');
     }
@@ -331,8 +321,8 @@ export function RecruiterVerifierPortal({
             Your Growth Passport &amp; Candidate Verification
           </h2>
           <p className="section-subtitle">
-            Earn verified speaking streaks on your live credential card, then preview exactly what
-            hiring teams verify—with private practice logs kept completely sealed.
+            Earn verified speaking streaks on your live credential card, then preview exactly what hiring
+            teams verify—with private practice logs kept completely sealed.
           </p>
         </div>
 
@@ -361,9 +351,7 @@ export function RecruiterVerifierPortal({
             <motion.article
               className="passport-3d-card"
               data-testid="growth-passport-3d-card"
-              {...(reducedMotion
-                ? {}
-                : { style: { rotateX: springRotateX, rotateY: springRotateY } })}
+              {...(reducedMotion ? {} : { style: { rotateX: springRotateX, rotateY: springRotateY } })}
             >
               <BorderBeam active={!reducedMotion} />
               <div className="passport-3d-header">
@@ -399,15 +387,17 @@ export function RecruiterVerifierPortal({
               </div>
 
               <div className="passport-3d-footer">
-                <span>
-                  {reducedMotion ? 'Static Credential Card' : 'Interactive Credential Card'}
-                </span>
+                <span>{reducedMotion ? 'Static Credential Card' : 'Interactive Credential Card'}</span>
                 <span>Tamper-Proof Cryptographic Seal</span>
               </div>
             </motion.article>
           </div>
 
           {/* Stationary Pause-on-Loss Streak Protection Deck */}
+          {isAuthenticated && <Evidence rows={records} />}
+          {isAuthenticated && externalPassport && (
+            <Share key={externalPassport.issued.passport_id} id={externalPassport.issued.passport_id} />
+          )}
           <StreakControls
             streakPaused={streakPaused}
             streakCount={streakCount}
@@ -450,9 +440,7 @@ export function RecruiterVerifierPortal({
                 void handleLoadAndVerifyCandidateToken();
               }}
             >
-              {busyAction === 'verifying'
-                ? 'Verifying Credential...'
-                : 'Load & Verify Candidate Passport'}
+              {busyAction === 'verifying' ? 'Verifying Credential...' : 'Load & Verify Candidate Passport'}
             </button>
 
             <button
@@ -496,9 +484,7 @@ export function RecruiterVerifierPortal({
               disabled={reducedMotion}
             >
               <div className="claim-card-header">
-                <h4 className="claim-sub-title">
-                  Shared with Recruiters &middot; {verifiedHolderName}
-                </h4>
+                <h4 className="claim-sub-title">Shared with Recruiters &middot; {verifiedHolderName}</h4>
                 <span className="badge badge-verified" data-testid="recruiter-status-pill">
                   {activeVerified !== null ? 'Verified Authentic' : unverifiedLabel}
                 </span>
@@ -566,9 +552,8 @@ export function RecruiterVerifierPortal({
           {activeVerified !== null && (
             <div className="token-box" data-testid="verified-sd-jwt-output">
               <div className="verified-proof-summary">
-                <strong>Verified Credential</strong> &middot; Issued for{' '}
-                <strong>{verifiedHolderName}</strong> &middot;{' '}
-                {String(activeVerified.hidden_digest_count)} private vault items cryptographically
+                <strong>Verified Credential</strong> &middot; Issued for <strong>{verifiedHolderName}</strong>{' '}
+                &middot; {String(activeVerified.hidden_digest_count)} private vault items cryptographically
                 sealed
               </div>
               {tokenInput.length > 0 && (
@@ -612,10 +597,7 @@ function StreakControls({
         {LADDER_RUNGS.map((rung) => {
           const unlocked = streakCount >= rung.days;
           return (
-            <div
-              key={rung.days}
-              className={`streak-rung${unlocked ? ' streak-rung-unlocked' : ''}`}
-            >
+            <div key={rung.days} className={`streak-rung${unlocked ? ' streak-rung-unlocked' : ''}`}>
               <span>{rung.label}</span>
             </div>
           );
@@ -623,11 +605,7 @@ function StreakControls({
       </div>
 
       <div className="streak-sim-actions">
-        <a
-          href="#speaker-booth-section"
-          className="btn btn-primary"
-          data-testid="practice-for-streak-link"
-        >
+        <a href="#speaker-booth-section" className="btn btn-primary" data-testid="practice-for-streak-link">
           Practice to Grow Streak
         </a>
         <button

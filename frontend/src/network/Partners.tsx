@@ -3,6 +3,11 @@ import { Intro, Consent, Submit, Icon } from './UI';
 import { confirmed } from './data';
 import { useBrief, guidance } from './partnersFlow';
 
+const advice = {
+  Company: 'Invite student teams to research a market, test an idea or work through a business problem.',
+  Brand:
+    'Set a creative challenge. Describe the audience, judging criteria and how student work will be credited.',
+};
 const steps = ['Your organisation', 'Programme brief', 'Contact & consent'];
 type Flow = ReturnType<typeof useBrief>;
 function Organisation({ field }: Readonly<Flow>) {
@@ -18,7 +23,13 @@ function Organisation({ field }: Readonly<Flow>) {
       </label>
       <label>
         Organisation name
-        <input {...field('organisation')} autoComplete="organization" minLength={2} maxLength={120} required />
+        <input
+          {...field('organisation')}
+          autoComplete="organization"
+          minLength={2}
+          maxLength={120}
+          required
+        />
       </label>
       <label>
         Collaboration objective
@@ -115,6 +126,13 @@ function Builder({ flow }: Readonly<{ flow: Flow }>) {
         advance(e.currentTarget);
       }}
     >
+      <ol className="brief-track" aria-label="Brief progress">
+        {steps.map((name, i) => (
+          <li key={name} aria-current={step === i ? 'step' : undefined} data-done={i <= step}>
+            {name}
+          </li>
+        ))}
+      </ol>
       <span className="kicker">Step {step + 1} of 3</span>
       <h2 ref={heading} tabIndex={-1}>
         {steps[step]}
@@ -152,13 +170,22 @@ export default function Partners() {
         >
           Bring students into a real brief. Tell us what you want to achieve and who should be involved.
         </Intro>
-        <div className="advice">
+        <img
+          className="workshop"
+          width="1080"
+          height="720"
+          src="/workshop.webp"
+          alt="A clay miniature of a student team presenting a project between campus and industry"
+        />
+        <div className="advice enter" aria-live="polite" key={flow.brief.organisation_type}>
           <Icon name={flow.brief.organisation_type === 'College' ? 'campus' : 'Industry'} size={32} />
-          <h2>For {flow.brief.organisation_type === 'College' ? 'colleges' : 'companies & brands'}</h2>
+          <h2>
+            For {{ College: 'colleges', Company: 'companies', Brand: 'brands' }[flow.brief.organisation_type]}
+          </h2>
           <p>
             {flow.brief.organisation_type === 'College'
               ? 'Build a campus chapter or propose a workshop around a skill your students want to practise.'
-              : 'Invite student teams to research a market, test an idea or respond to a competition brief.'}
+              : advice[flow.brief.organisation_type]}
           </p>
           <small>
             Submitting a proposal starts a review. Programme availability and costs are subject to discussion.

@@ -163,7 +163,7 @@ export default function Workspace(member: Readonly<Member>) {
   const admin = member.user?.role === 'platform_admin';
   const title = member.user?.role === 'partner' ? 'Partner workspace' : 'My workspace';
   return (
-    <div className="wrap page life">
+    <div className="wrap page life" data-role={member.user?.role}>
       {code ? (
         <>
           <Intro label="Growth Passport" title="Programme record">

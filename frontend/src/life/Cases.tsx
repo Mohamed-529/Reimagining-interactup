@@ -166,15 +166,41 @@ function RecordView(props: Context & { issue: (result: Result) => void }) {
         ))}
       </ol>
       <Controls {...props} />
-      {!!c.people.length && (
-        <>
-          <h3>Participants · {c.people.length}</h3>
-          {c.people.map((p) => (
-            <Row {...props} key={p.reference} person={p} />
-          ))}
-        </>
-      )}
+      {c.people.length > 0 && <Register {...props} />}
     </article>
+  );
+}
+const cohorts = {
+  Participants: () => true,
+  Accepted: (p: Participant) => p.status === 'accepted',
+  Attended: (p: Participant) => p.present,
+  'With completion': (p: Participant) => !!p.completed,
+};
+function Register(props: Readonly<Context>) {
+  const [group, select] = useState<keyof typeof cohorts>('Participants');
+  const { people } = props.item;
+  const visible = people.filter(cohorts[group]);
+  return (
+    <section className="stack">
+      <h3>Participants · {people.length}</h3>
+      <div className="pipeline" role="group" aria-label="Filter programme outcomes">
+        {(Object.keys(cohorts) as (keyof typeof cohorts)[]).map((key) => (
+          <button
+            key={key}
+            aria-pressed={key === group}
+            onClick={() => {
+              select(key);
+            }}
+          >
+            {key === 'Participants' ? 'All' : key} · {people.filter(cohorts[key]).length}
+          </button>
+        ))}
+      </div>
+      {!visible.length && <p role="status">No participants at this stage.</p>}
+      {visible.map((person) => (
+        <Row {...props} key={person.reference} person={person} />
+      ))}
+    </section>
   );
 }
 function Proposal({ org, reload }: Readonly<{ org: string; reload: Refresh }>) {
@@ -201,6 +227,7 @@ function Proposal({ org, reload }: Readonly<{ org: string; reload: Refresh }>) {
   );
 }
 export function Cases({ team, admin, report }: Readonly<{ team: Org; admin: boolean; report: Refresh }>) {
+  const [stage, filter] = useState('');
   const [qr, set] = useState<Result>();
   return (
     <div className="stack">
@@ -236,19 +263,46 @@ export function Cases({ team, admin, report }: Readonly<{ team: Org; admin: bool
               </div>
               {!admin && <Proposal org={team.org} reload={reload} />}
               {!rows.length && <p>No enquiries linked to this organisation yet.</p>}
-              {rows.map((item) => (
-                <RecordView
-                  key={item.reference}
-                  item={item}
-                  admin={admin}
-                  owner={team.level === 'owner'}
-                  reload={reload}
-                  issue={(r) => {
-                    set(r);
-                    reload();
+              {rows.length > 0 && (
+                <div className="pipeline" role="group" aria-label="Collaboration stage">
+                  {['', ...new Set(rows.map((item) => item.phase))].map((x) => (
+                    <button
+                      key={x}
+                      aria-pressed={stage === x}
+                      onClick={() => {
+                        filter(x);
+                      }}
+                    >
+                      {x || 'All'} · {rows.filter((item) => !x || x === item.phase).length}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {stage && !rows.some((item) => item.phase === stage) && (
+                <button
+                  className="link"
+                  onClick={() => {
+                    filter('');
                   }}
-                />
-              ))}
+                >
+                  Stage empty · Show all cases
+                </button>
+              )}
+              {rows
+                .filter((item) => !stage || item.phase === stage)
+                .map((item) => (
+                  <RecordView
+                    key={item.reference}
+                    item={item}
+                    admin={admin}
+                    owner={team.level === 'owner'}
+                    reload={reload}
+                    issue={(r) => {
+                      set(r);
+                      reload();
+                    }}
+                  />
+                ))}
             </>
           );
         }}

@@ -21,7 +21,9 @@ const SpeakerBooth = lazy(() =>
   import('./components/speaker-booth/SpeakerBooth').then((m) => ({ default: m.SpeakerBooth })),
 );
 const RecruiterVerifierPortal = lazy(() =>
-  import('./components/passport/RecruiterVerifierPortal').then((m) => ({ default: m.RecruiterVerifierPortal })),
+  import('./components/passport/RecruiterVerifierPortal').then((m) => ({
+    default: m.RecruiterVerifierPortal,
+  })),
 );
 const Inspector = lazy(() =>
   import('./components/inspector/JudgeInspectorDrawer').then((m) => ({ default: m.JudgeInspectorDrawer })),
@@ -193,6 +195,7 @@ function Credentials({
   return (
     <>
       <RecruiterVerifierPortal
+        records={w.achievements?.earned ?? []}
         isAuthenticated={w.student}
         isSignedIn={member.user !== null}
         onRequireAuth={member.signIn}

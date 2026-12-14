@@ -43,6 +43,13 @@ export function Impact({ org }: Readonly<{ org?: string }>) {
                 {m.enquiries} {m.enquiries === 1 ? 'enquiry' : 'enquiries'} · {m.active_partners} active{' '}
                 {m.active_partners === 1 ? 'partner' : 'partners'}
               </h3>
+              <details>
+                <summary>How to read these outcomes</summary>
+                <p>
+                  Of {m.enquiries} enquiries, {m.converted} reached publication. Programmes received{' '}
+                  {m.applications} applications. Each percentage below uses the named stage’s preceding count.
+                </p>
+              </details>
               <Meter name="Published" n={m.converted} total={m.enquiries} />
               <Meter name="Accepted" n={m.accepted} total={m.applications} />
               <Meter name="Attended" n={m.attended} total={m.accepted} />
@@ -62,9 +69,19 @@ export function Impact({ org }: Readonly<{ org?: string }>) {
   );
 }
 export function Inbox() {
+  const [unread, set] = useState(false);
   return (
     <section className="sheet stack">
       <h2>Notifications</h2>
+      <button
+        className="link"
+        aria-pressed={unread}
+        onClick={() => {
+          set(!unread);
+        }}
+      >
+        {unread ? 'Show all updates' : 'Unread only'}
+      </button>
       <Load<Preferences> path="preferences">
         {(p) => (
           <Write
@@ -91,17 +108,22 @@ export function Inbox() {
             </button>
             {rows.some((a) => !a.read) && <Write path="read" label="Mark all read" done={reload} />}
             {!rows.length && <p>No updates yet.</p>}
-            {rows.map((a) => (
-              <section key={a.key}>
-                <strong>
-                  {!a.read && 'New · '}
-                  {a.title}
-                </strong>
-                <p>
-                  {time(a.at)} · Email {a.delivery}
-                </p>
-              </section>
-            ))}
+            {unread && rows.length > 0 && rows.every((a) => a.read) && (
+              <p role="status">You’re up to date.</p>
+            )}
+            {rows
+              .filter((a) => !unread || !a.read)
+              .map((a) => (
+                <section key={a.key} className="bulletin" data-new={!a.read}>
+                  <strong>
+                    {!a.read && 'New · '}
+                    {a.title}
+                  </strong>
+                  <p>
+                    {time(a.at)} · Email {a.delivery}
+                  </p>
+                </section>
+              ))}
           </>
         )}
       </Load>
@@ -123,12 +145,37 @@ export function Award({ code }: Readonly<{ code: string }>) {
     </Load>
   );
 }
+function nextAction(t: Ticket) {
+  const p = t.participant;
+  if (p.status === 'declined') return 'Explore other programmes';
+  if (p.status === 'submitted') return 'Watch your inbox for a decision';
+  if (p.credential) return 'View your programme record';
+  if (t.phase === 'closed')
+    return p.present ? 'Check your completion status' : 'Contact your organiser about attendance';
+  if (p.present) return 'Watch for completion approval';
+  return t.phase === 'running' ? 'Enter your organiser’s code' : 'Save the session date';
+}
 function Pass({ ticket: t, reload }: Readonly<{ ticket: Ticket; reload: () => void }>) {
   const p = t.participant;
   const [ref, token] = location.hash.slice(1).split('.');
   return (
     <article className="sheet stack">
       <h2>{t.title}</h2>
+      <ol className="progression">
+        {(
+          [
+            ['Accepted', p.status === 'accepted'],
+            ['Attended', p.present],
+            ['Completed', !!p.completed],
+          ] as const
+        ).map(([label, done]) => (
+          <li data-done={done} key={label}>
+            {done ? '✓ ' : ''}
+            {label}
+          </li>
+        ))}
+      </ol>
+      <strong>{nextAction(t)}</strong>
       <p>
         {t.starts.replace('T', ' ')} UTC · {t.phase} · {p.status}
       </p>
@@ -182,7 +229,15 @@ function Pass({ ticket: t, reload }: Readonly<{ ticket: Ticket; reload: () => vo
     </article>
   );
 }
+function includesTicket(ticket: Ticket, view: string) {
+  if (view === 'Credentials') return !!ticket.participant.credential;
+  if (view === 'In progress') return ticket.phase === 'running' && ticket.participant.status === 'accepted';
+  if (view === 'Scheduled') return ticket.phase === 'published' && ticket.participant.status === 'accepted';
+  return true;
+}
 export function Tickets() {
+  const [view, set] = useState('All sessions');
+
   return (
     <Load<Ticket[]> path="tickets">
       {(rows, reload) => (
@@ -192,9 +247,30 @@ export function Tickets() {
           <a className="link" href="/explore">
             Explore opportunities →
           </a>
-          {rows.map((t) => (
-            <Pass key={t.reference} ticket={t} reload={reload} />
-          ))}
+          {!!rows.length && (
+            <div className="pipeline" role="group" aria-label="Programme view">
+              {['All sessions', 'Scheduled', 'In progress', 'Credentials'].map((x) => (
+                <button
+                  key={x}
+                  aria-pressed={x === view}
+                  onClick={() => {
+                    set(x);
+                  }}
+                >
+                  {x}
+                </button>
+              ))}
+            </div>
+          )}
+          {!!rows.length && !rows.some((t) => includesTicket(t, view)) && (
+            <p role="status">No programmes in this view.</p>
+          )}
+          {rows
+            .filter((t) => includesTicket(t, view))
+            .sort((a, b) => a.starts.localeCompare(b.starts))
+            .map((t) => (
+              <Pass key={t.reference} ticket={t} reload={reload} />
+            ))}
         </div>
       )}
     </Load>

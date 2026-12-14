@@ -7,6 +7,7 @@ import { Header, Footer } from './network/Shell';
 import { Loading, Missing, ErrorBox } from './network/UI';
 import type { Member } from './network/types';
 import './styles/network.css';
+import './styles/direction.css';
 
 const Workspace = lazy(() => import('./life/Workspace'));
 const Studio = lazy(() => import('./Studio'));

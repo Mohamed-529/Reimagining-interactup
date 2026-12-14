@@ -1,11 +1,4 @@
-import {
-  type SyntheticEvent,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type SyntheticEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { trapDialogFocus } from '../../lib/focusTrap';
 import type { AuthLoginRequest, AuthRegisterRequest } from '../../types/passport';
 
@@ -42,6 +35,7 @@ function AuthModalDialog({
   const [displayAlias, setDisplayAlias] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
+  const [visible, reveal] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
@@ -53,6 +47,7 @@ function AuthModalDialog({
     setDisplayAlias('');
     setEmail('');
     setPassword('');
+    reveal(false);
     onClearError();
     onClose();
   }, [authBusy, onClearError, onClose]);
@@ -68,6 +63,7 @@ function AuthModalDialog({
     }
     setAuthMode(nextMode);
     setPassword('');
+    reveal(false);
     onClearError();
   };
 
@@ -76,8 +72,7 @@ function AuthModalDialog({
   }, [initialMode]);
 
   useLayoutEffect(() => {
-    const previousFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     if (firstInputRef.current !== null) {
       firstInputRef.current.focus();
@@ -115,6 +110,7 @@ function AuthModalDialog({
           setDisplayAlias('');
           setEmail('');
           setPassword('');
+          reveal(false);
           onClose();
         }
       });
@@ -127,6 +123,7 @@ function AuthModalDialog({
           setDisplayAlias('');
           setEmail('');
           setPassword('');
+          reveal(false);
           onClose();
         }
       });
@@ -157,9 +154,7 @@ function AuthModalDialog({
           <div>
             <span className="auth-modal-kicker">InteractUp Account</span>
             <h2 id="auth-modal-title" className="auth-modal-title">
-              {authMode === 'register'
-                ? 'Create your InteractUp account'
-                : 'Welcome back to InteractUp'}
+              {authMode === 'register' ? 'Create your InteractUp account' : 'Welcome back to InteractUp'}
             </h2>
           </div>
           <button
@@ -257,7 +252,7 @@ function AuthModalDialog({
             </label>
             <input
               id="auth-password-input"
-              type="password"
+              type={visible ? 'text' : 'password'}
               className="identity-input"
               data-testid="auth-password-input"
               value={password}
@@ -270,6 +265,16 @@ function AuthModalDialog({
                 setPassword(event.target.value);
               }}
             />
+            <button
+              type="button"
+              className="reveal-password"
+              aria-pressed={visible}
+              onClick={() => {
+                reveal(!visible);
+              }}
+            >
+              {visible ? 'Hide password' : 'Show password'}
+            </button>
           </div>
 
           <p className="auth-bar-hint">
@@ -283,12 +288,7 @@ function AuthModalDialog({
           )}
 
           <div className="auth-modal-actions">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={authBusy}
-              onClick={handleSafeClose}
-            >
+            <button type="button" className="btn btn-secondary" disabled={authBusy} onClick={handleSafeClose}>
               Cancel
             </button>
             <button

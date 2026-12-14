@@ -23,6 +23,14 @@ function Planar({ active, select }: Readonly<MapProps>) {
   return (
     <div className="planar">
       <svg viewBox="0 0 500 420" fill="none" aria-hidden="true">
+        <line
+          x1="250"
+          y1="210"
+          x2={250 + 190 * Math.sin((goals.indexOf(active) * Math.PI) / 3)}
+          y2={210 - 168 * Math.cos((goals.indexOf(active) * Math.PI) / 3)}
+          stroke="white"
+          strokeWidth="3"
+        />
         <g stroke="#b39bea">
           <ellipse cx="250" cy="210" rx="190" ry="168" strokeDasharray="3 6" />
           <path d="M250 42 415 126 415 294 250 378 85 294 85 126Z M250 42V378M85 126 415 294M85 294 415 126" />
@@ -108,7 +116,9 @@ function Matches({ goal }: Readonly<{ goal: Goal }>) {
   return (
     <div className="matches" aria-live="polite">
       <span className="kicker">Your next move</span>
-      <h2>{goal}</h2>
+      <h2 key={goal} className="enter">
+        {goal}
+      </h2>
       <p>{reasons[goal]}</p>
       {error && <ErrorBox message={error} retry={retry} />}
       {!error && !items && <Loading rows={1} />}
@@ -133,7 +143,7 @@ function Matches({ goal }: Readonly<{ goal: Goal }>) {
 export default function Ecosystem() {
   const [goal, select] = useState<Goal>('Communication');
   return (
-    <div className="wrap page">
+    <div className="wrap page world">
       <Intro
         label="Ecosystem"
         title={
@@ -146,7 +156,17 @@ export default function Ecosystem() {
       </Intro>
       <section className="split atlas">
         <InterestMap active={goal} select={select} />
-        <Matches goal={goal} />
+        <div>
+          <Matches goal={goal} />
+          <button
+            className="link"
+            onClick={() => {
+              select(goals[(goals.indexOf(goal) + 1) % goals.length] ?? 'Communication');
+            }}
+          >
+            Next connection <Icon />
+          </button>
+        </div>
       </section>
     </div>
   );

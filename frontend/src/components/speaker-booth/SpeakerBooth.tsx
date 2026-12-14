@@ -143,12 +143,8 @@ export function SpeakerBooth({
   const [latestMetrics, setLatestMetrics] = useState<SpeakerBoothStreamEvent | null>(null);
   const [lastSessionId, setLastSessionId] = useState<string | null>(null);
   const [lastQualifiesForPassport, setLastQualifiesForPassport] = useState<boolean>(false);
-  const [lastEvidenceStatus, setLastEvidenceStatus] = useState<
-    'verified' | 'needs_practice' | null
-  >(null);
-  const [lastEvidenceChecks, setLastEvidenceChecks] = useState<readonly EvidenceCheckResponse[]>(
-    [],
-  );
+  const [lastEvidenceStatus, setLastEvidenceStatus] = useState<'verified' | 'needs_practice' | null>(null);
+  const [lastEvidenceChecks, setLastEvidenceChecks] = useState<readonly EvidenceCheckResponse[]>([]);
   const [lastStrengths, setLastStrengths] = useState<readonly string[]>([]);
   const [lastImprovements, setLastImprovements] = useState<readonly string[]>([]);
   const [lastNewlyEarned, setLastNewlyEarned] = useState<readonly string[]>([]);
@@ -159,12 +155,12 @@ export function SpeakerBooth({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const visible = useRef(true);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const rafIdRef = useRef<number>(0);
   const timerIdRef = useRef<number | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const mountedRef = useRef<boolean>(true);
@@ -183,6 +179,17 @@ export function SpeakerBooth({
     elapsedSecondsRef.current = elapsedSeconds;
   }, [elapsedSeconds]);
 
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      visible.current = !!entry?.isIntersecting;
+    });
+    observer.observe(canvas);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
   const drawWaveformBars = (bars: readonly number[], activeColor: string): void => {
     const canvas = canvasRef.current;
     if (canvas === null) {
@@ -224,7 +231,6 @@ export function SpeakerBooth({
   };
 
   const stopAudioCapture = async (): Promise<Blob | null> => {
-    window.cancelAnimationFrame(rafIdRef.current);
     if (timerIdRef.current !== null) {
       window.clearInterval(timerIdRef.current);
       timerIdRef.current = null;
@@ -274,11 +280,7 @@ export function SpeakerBooth({
   };
 
   const drawIdleWaveform = (): void => {
-    const baseline = Array.from({ length: 28 }, (_, idx) => {
-      const norm = idx / 27;
-      return 0.14 + Math.sin(norm * Math.PI) * 0.18;
-    });
-    drawWaveformBars(baseline, '#6033de');
+    drawWaveformBars(Array<number>(28).fill(0), '#6033de');
   };
 
   useEffect(() => {
@@ -405,11 +407,7 @@ export function SpeakerBooth({
     setLastQualifiesForPassport(false);
     setStatusNote('Verifying audio integrity, transcribing speech, and running evidence checks...');
 
-    const simulatedBars = Array.from({ length: 28 }, (_, idx) => {
-      const norm = idx / 27;
-      return 0.28 + Math.sin(norm * Math.PI) * 0.55;
-    });
-    drawWaveformBars(simulatedBars, '#0b6e4f');
+    drawIdleWaveform();
 
     try {
       const detail = await uploadAudioSpeakerSession({
@@ -461,11 +459,7 @@ export function SpeakerBooth({
     setStreamEvents([]);
     setStatusNote('Analyzing pacing, filler words, structure, and evidence checks in real time...');
 
-    const simulatedBars = Array.from({ length: 28 }, (_, idx) => {
-      const norm = idx / 27;
-      return 0.25 + Math.sin(norm * Math.PI) * (0.4 + ((idx * 17) % 10) * 0.04);
-    });
-    drawWaveformBars(simulatedBars, '#6033de');
+    drawIdleWaveform();
 
     try {
       const finalEvent = await streamSpeakerDiagnostics(
@@ -602,9 +596,7 @@ export function SpeakerBooth({
       if (typeof MediaRecorder !== 'undefined') {
         const mime = selectSupportedAudioMime();
         const recorder =
-          mime !== undefined
-            ? new MediaRecorder(stream, { mimeType: mime })
-            : new MediaRecorder(stream);
+          mime !== undefined ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
         recorder.ondataavailable = (event: BlobEvent) => {
           if (event.data.size > 0) {
             recordedChunksRef.current.push(event.data);
@@ -623,29 +615,24 @@ export function SpeakerBooth({
         'Recording live audio — speak clearly for at least 5 seconds, then click Stop & Analyze Mic.',
       );
 
+      const bins = new Uint8Array(analyser.frequencyBinCount);
+      const levels = Array<number>(28).fill(0);
+      const sample = () => {
+        if (!visible.current || document.hidden || analyserRef.current !== analyser) return;
+        analyser.getByteFrequencyData(bins);
+        for (let i = 0; i < levels.length; i++) levels[i] = (bins[i] ?? 0) / 255;
+        drawWaveformBars(levels, '#0b6e4f');
+      };
       const startedAt = performance.now();
       timerIdRef.current = window.setInterval(() => {
         const sec = Math.min(30, (performance.now() - startedAt) / 1000);
+        sample();
         elapsedSecondsRef.current = sec;
         setElapsedSeconds(sec);
         if (sec >= 30) {
           void finalizeMicRef.current();
         }
       }, 120);
-
-      const bins = new Uint8Array(analyser.frequencyBinCount);
-      const renderMicLoop = (): void => {
-        if (analyserRef.current === null) {
-          return;
-        }
-        analyserRef.current.getByteFrequencyData(bins);
-        const normalized = Array.from(bins.slice(0, 28), (value) => value / 255);
-        drawWaveformBars(normalized, '#0b6e4f');
-        if (motionBudget.shouldAnimate3D) {
-          rafIdRef.current = window.requestAnimationFrame(renderMicLoop);
-        }
-      };
-      renderMicLoop();
     } catch {
       if (captureGenRef.current !== activeGen) return;
       await stopAudioCapture();
@@ -662,11 +649,7 @@ export function SpeakerBooth({
     if (status === 'streaming') {
       return;
     }
-    if (
-      !ensureStudentAuth(
-        'Create a free student account or sign in to upload and analyze an audio clip.',
-      )
-    ) {
+    if (!ensureStudentAuth('Create a free student account or sign in to upload and analyze an audio clip.')) {
       return;
     }
     audioInputRef.current?.click();
@@ -789,9 +772,7 @@ export function SpeakerBooth({
     resetScenarioState(index);
   };
 
-  const verifiedLabel = lastAudioVerified
-    ? 'Verified · Audio Provenance'
-    : 'Verified · Passport Eligible';
+  const verifiedLabel = lastAudioVerified ? 'Verified · Audio Provenance' : 'Verified · Passport Eligible';
   const remainingSeconds = Math.max(0, 30 - elapsedSeconds);
   const earnedCount = achievements?.earned.length ?? 0;
   const totalRulesCount = achievements?.catalog.length ?? 5;
@@ -810,8 +791,8 @@ export function SpeakerBooth({
           </h2>
           <p className="section-subtitle">
             Record real audio with your microphone, upload an audio clip, or run a guided practice
-            rehearsal—every session is evaluated against 5 transparent evidence checks before
-            unlocking verified badges.
+            rehearsal—every session is evaluated against 5 transparent evidence checks before unlocking
+            verified badges.
           </p>
         </div>
 
@@ -863,6 +844,12 @@ export function SpeakerBooth({
         </div>
       )}
 
+      <div className="time-ruler" aria-hidden="true">
+        <i style={{ transform: 'scaleX(' + String(Math.min(1, elapsedSeconds / 30)) + ')' }} />
+        {[0, 5, 10, 15, 20, 25, 30].map((n) => (
+          <span key={n}>{n}s</span>
+        ))}
+      </div>
       <div className="booth-grid">
         <div className="booth-capture-col">
           <div className="booth-waveform-frame">
@@ -873,7 +860,7 @@ export function SpeakerBooth({
               aria-label="Live voice waveform visualizer"
             />
             <div className="booth-waveform-meta">
-              <span>Live Microphone &amp; Audio Studio</span>
+              <span>{micLabel(status)}</span>
               <span>{STATUS_LABELS[status]}</span>
             </div>
           </div>
@@ -965,7 +952,7 @@ export function SpeakerBooth({
         </div>
 
         {/* Live Coaching & Evidence Verification HUD */}
-        <aside className="booth-hud-col" aria-label="Live speaking coaching feedback">
+        <aside data-state={status} className="booth-hud-col" aria-label="Live speaking coaching feedback">
           <div className="booth-hud-header">
             <h3 className="claim-card-title">Live Coaching &amp; Evidence Audit</h3>
             <span className="badge badge-verified" data-testid="booth-tier-badge">
@@ -1036,9 +1023,7 @@ export function SpeakerBooth({
                 <span className="metric-label">Evidence Verification Checks</span>
                 <span
                   className={
-                    lastEvidenceStatus === 'verified'
-                      ? 'badge badge-verified'
-                      : 'badge badge-redacted'
+                    lastEvidenceStatus === 'verified' ? 'badge badge-verified' : 'badge badge-redacted'
                   }
                   data-testid="evidence-verdict-badge"
                 >
@@ -1096,8 +1081,7 @@ export function SpeakerBooth({
               <ul className="booth-sse-list">
                 {streamEvents.map((ev) => {
                   const chunkLabel = ev.chunk_index === 1 ? 'Opening' : 'Midpoint';
-                  const stageName =
-                    ev.event_type === 'final_summary' ? 'Final summary' : chunkLabel;
+                  const stageName = ev.event_type === 'final_summary' ? 'Final summary' : chunkLabel;
                   return (
                     <li key={`${ev.event_type}-${String(ev.chunk_index)}`}>
                       <strong>{stageName}</strong> &middot; {String(ev.wpm)} WPM &middot;{' '}
@@ -1115,10 +1099,7 @@ export function SpeakerBooth({
               className="btn btn-primary"
               data-testid="mint-badge-button"
               disabled={
-                !isAuthenticated ||
-                lastSessionId === null ||
-                !lastQualifiesForPassport ||
-                mintingBadge
+                !isAuthenticated || lastSessionId === null || !lastQualifiesForPassport || mintingBadge
               }
               onClick={() => {
                 void handleMintBadge();
@@ -1147,8 +1128,8 @@ export function SpeakerBooth({
 
             {savedSessions.length === 0 ? (
               <p className="history-empty-note">
-                No saved practice sessions yet. Complete your first speaking run above to build your
-                verified history.
+                No saved practice sessions yet. Complete your first speaking run above to build your verified
+                history.
               </p>
             ) : (
               <ul className="session-history-list">
@@ -1220,4 +1201,7 @@ function coachingResult(finalEvent: SpeakerBoothStreamEvent) {
     return 'Guided practice coaching saved to your history. Record or upload real audio with server speech transcription to unlock a Growth Passport badge.';
   }
   return 'Session saved as Needs Practice. Review the failed evidence checks below before minting a Growth Passport badge.';
+}
+function micLabel(status: BoothStatus) {
+  return status === 'recording' ? 'Microphone spectrum' : 'Microphone standby';
 }

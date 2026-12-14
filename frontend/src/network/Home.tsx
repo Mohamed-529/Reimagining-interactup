@@ -1,8 +1,15 @@
+import { useState } from 'react';
 import { goals } from './types';
 import { useCatalogue } from './data';
 import { Icon, Empty, ErrorBox, Loading } from './UI';
 
-function Portrait() {
+function Portrait({ lens }: Readonly<{ lens: keyof typeof paths }>) {
+  const image = {
+    Students: ['voice', 'A student speaking above a torn-paper campus skyline'],
+    Colleges: ['network', 'Illustration of three students looking ahead'],
+    Companies: ['workshop', 'A clay model of students pitching a project'],
+  } as const;
+  const [source, description] = image[lens];
   return (
     <div className="portrait">
       <div className="dots" />
@@ -19,15 +26,9 @@ function Portrait() {
           <circle cx="573" cy="395" r="5" />
         </g>
       </svg>
-      <picture>
-        <source media="(max-width: 760px)" srcSet="/network-small.webp" />
-        <img
-          src="/network.webp"
-          width="1080"
-          height="1073"
-          fetchPriority="high"
-          alt="Illustration of three students looking ahead"
-        />
+      <picture key={lens} className="enter">
+        {lens !== 'Companies' && <source media="(max-width: 760px)" srcSet={'/' + source + '-small.webp'} />}
+        <img src={'/' + source + '.webp'} width="1040" height="1040" fetchPriority="high" alt={description} />
       </picture>
       <svg className="orbits front" viewBox="0 0 640 600" fill="none" aria-hidden="true">
         <path d="M36 427C71 558 498 408 615 264" stroke="currentColor" strokeWidth="1.5" />
@@ -45,33 +46,64 @@ function Portrait() {
     </div>
   );
 }
+const paths = {
+  Students: [
+    'Find your community, join competitions and work on real projects with students and industry partners across India.',
+    '/explore',
+    'Explore opportunities',
+  ],
+  Colleges: [
+    'Bring a workshop to campus or give student teams a place to lead their own chapter.',
+    '/partners?type=College',
+    'Plan a campus programme',
+  ],
+  Companies: [
+    'Give students a business question to investigate, from a customer interview to a product trial.',
+    '/partners?type=Company',
+    'Propose a project',
+  ],
+} as const;
 function Hero() {
+  const [lens, set] = useState<keyof typeof paths>('Students');
+  const [copy, url, cta] = paths[lens];
   return (
-    <section className="wrap hero" aria-labelledby="hero-title">
+    <section className="wrap hero" data-lens={lens} aria-labelledby="hero-title">
       <div className="hero-copy">
         <a className="kicker" href="/ecosystem">
           <Icon name="network" size={19} />
           The Living Network
         </a>
         <h1 id="hero-title">
-          Where <br />
-          potential meets <br />
+          <span>Where</span> <br />
+          <span>potential meets</span> <br />
           <em>opportunity.</em>
         </h1>
-        <p>
-          Find your community, join competitions and work on real projects with students and industry partners
-          across India.
+        <div className="lens" role="group" aria-label="Choose your path">
+          {(['Students', 'Colleges', 'Companies'] as const).map((x) => (
+            <button
+              key={x}
+              aria-pressed={x === lens}
+              onClick={() => {
+                set(x);
+              }}
+            >
+              {x}
+            </button>
+          ))}
+        </div>
+        <p key={lens} className="enter" aria-live="polite">
+          {copy}
         </p>
         <div className="actions">
-          <a className="action" href="/explore">
-            Explore opportunities <Icon />
+          <a className="action" href={url}>
+            {cta} <Icon />
           </a>
-          <a className="link" href="/partners">
-            Partner with us <Icon name="up" size={18} />
+          <a className="link" href={lens === 'Students' ? '/partners' : '/impact'}>
+            {lens === 'Students' ? 'Partner with us' : 'See fieldwork'} <Icon name="up" size={18} />
           </a>
         </div>
       </div>
-      <Portrait />
+      <Portrait lens={lens} />
     </section>
   );
 }
@@ -136,6 +168,49 @@ export function Home() {
       <Goals />
       <Featured />
       <NetworkLink />
+      <section className="wrap relay section" aria-label="How a campus project works">
+        <h2>
+          One brief.
+          <br />
+          <em>Three perspectives.</em>
+        </h2>
+        <div>
+          {[
+            [
+              'Company',
+              'Pose a question',
+              'What slows customers down at checkout? A company shares a brief and defines what evidence it needs.',
+              '/partners?type=Company',
+              'Write a brief',
+            ],
+            [
+              'College',
+              'Build a team',
+              'A faculty lead finds a group, agrees a schedule and sets ground rules for fieldwork.',
+              '/partners?type=College',
+              'Host a project',
+            ],
+            [
+              'Student',
+              'Report back',
+              'Students observe the process, compare notes and present a recommendation.',
+              '/explore?goal=Industry',
+              'Find fieldwork',
+            ],
+          ].map(([who, title, body, url, label], i) => (
+            <article key={who} className="unfold">
+              <span className="kicker">
+                0{i + 1} / {who}
+              </span>
+              <h3>{title}</h3>
+              <p>{body}</p>
+              <a className="link" href={url}>
+                {label} <Icon />
+              </a>
+            </article>
+          ))}
+        </div>
+      </section>
       <section className="wrap section split">
         <h2>Learning beyond the classroom</h2>
         <div>
@@ -176,8 +251,8 @@ function NetworkLink() {
           <span className="kicker">The Living Network</span>
           <h2>One interest can lead to another.</h2>
           <p>
-            Follow the connections between a debate, a leadership talk and your first pitch. Pick a topic to see
-            where it leads.
+            Follow the connections between a debate, a leadership talk and your first pitch. Pick a topic to
+            see where it leads.
           </p>
           <a href="/ecosystem" className="action">
             Explore the network <Icon />

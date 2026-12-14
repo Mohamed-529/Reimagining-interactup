@@ -1,7 +1,7 @@
 import { useMemo, useLayoutEffect, useRef, type RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Line, Environment, Lightformer } from '@react-three/drei';
-import { type InstancedMesh, Matrix4, Color, Vector3 } from 'three';
+import { type InstancedMesh, Matrix4, MathUtils, Color, Vector3 } from 'three';
 import { goals, type Goal } from './types';
 
 interface Props {
@@ -11,7 +11,11 @@ interface Props {
 }
 const coordinates = goals.map(
   (_, i) =>
-    new Vector3(Math.sin((i * Math.PI) / 3) * 2.45, Math.cos((i * Math.PI) / 3) * 2, i % 2 === 0 ? 0.7 : -0.7),
+    new Vector3(
+      Math.sin((i * Math.PI) / 3) * 2.45,
+      Math.cos((i * Math.PI) / 3) * 2,
+      i % 2 === 0 ? 0.7 : -0.7,
+    ),
 );
 const centre = new Vector3();
 function Positions({ labels, failed }: { labels: RefObject<HTMLDivElement | null>; failed: () => void }) {
@@ -41,6 +45,27 @@ function Positions({ labels, failed }: { labels: RefObject<HTMLDivElement | null
   });
   return null;
 }
+function Focus({ active }: Readonly<{ active: Goal }>) {
+  const target = coordinates[goals.indexOf(active)] ?? centre;
+  const moving = useRef(false);
+  const invalidate = useThree((s) => s.invalidate);
+  useLayoutEffect(() => {
+    moving.current = true;
+    invalidate();
+  }, [active, invalidate]);
+  useFrame(({ camera, invalidate: next }, dt) => {
+    if (!moving.current) return;
+    const x = target.x * 0.68,
+      y = target.y * 0.5;
+    camera.position.x = MathUtils.damp(camera.position.x, x, 7, dt);
+    camera.position.y = MathUtils.damp(camera.position.y, y, 7, dt);
+    camera.position.z = MathUtils.damp(camera.position.z, 8, 7, dt);
+    camera.lookAt(centre);
+    moving.current = Math.abs(camera.position.x - x) + Math.abs(camera.position.y - y) > 0.005;
+    if (moving.current) next();
+  }, -0.5);
+  return null;
+}
 function Nodes({ active, select }: Readonly<Props>) {
   const mesh = useRef<InstancedMesh>(null);
   const edges = useMemo(
@@ -60,6 +85,8 @@ function Nodes({ active, select }: Readonly<Props>) {
   }, [active]);
   return (
     <>
+      <Focus active={active} />
+      <Line points={[centre, coordinates[goals.indexOf(active)] ?? centre]} color="#fff" lineWidth={3} />
       <Line points={edges} segments color="#aa87ff" lineWidth={1.4} />
       <instancedMesh
         ref={mesh}

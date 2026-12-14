@@ -62,6 +62,7 @@ export function useData<T>(
   };
 }
 export function useWrite<T extends object>() {
+  const [status, setStatus] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<T | null>(null);
@@ -77,6 +78,7 @@ export function useWrite<T extends object>() {
     const request = new AbortController();
     controller.current = request;
     setBusy(true);
+    setStatus(0);
     setError('');
     setResult(null);
     try {
@@ -90,13 +92,17 @@ export function useWrite<T extends object>() {
       setResult(response);
       return response;
     } catch (e) {
-      if (!request.signal.aborted) setError(message(e));
+      if (!request.signal.aborted) {
+        const code = e instanceof ApiRequestError ? e.status : 0;
+        setStatus(code);
+        setError(writeError(path, e));
+      }
     } finally {
       if (controller.current === request) controller.current = null;
       if (!request.signal.aborted) setBusy(false);
     }
   }, []);
-  return { busy, error, result, send };
+  return { busy, error, result, send, status };
 }
 export function confirmed(receipt: Receipt | null, kind: 'E' | 'A') {
   return (
@@ -105,4 +111,9 @@ export function confirmed(receipt: Receipt | null, kind: 'E' | 'A') {
 }
 export function useCatalogue() {
   return useData<Programme[]>('/opportunities');
+}
+function writeError(path: string, e: unknown) {
+  return path === '/passport/verify' && e instanceof ApiRequestError && e.status === 401
+    ? e.detail
+    : message(e);
 }
