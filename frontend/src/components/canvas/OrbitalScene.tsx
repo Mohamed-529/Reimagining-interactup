@@ -115,8 +115,8 @@ function OrbitNodes(props: OrbitProps) {
           />
         </mesh>
         <mesh rotation={[Math.PI / 2, 0, 0]} visible={isSelected || isHovered}>
-          <torusGeometry args={[0.52, 0.022, 8, 32]} />
-          <meshBasicMaterial color={isSelected ? '#f4f6fa' : spec.accentHex} />
+          <torusGeometry args={[0.52, 0.024, 8, 32]} />
+          <meshBasicMaterial color={isSelected ? '#6033de' : spec.accentHex} />
         </mesh>
       </group>
     );

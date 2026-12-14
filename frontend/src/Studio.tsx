@@ -82,12 +82,22 @@ function useProfile(student: boolean) {
 function useChanges(
   { state, update, sequence, setDirty, setError }: ReturnType<typeof useProfile>,
   student: boolean,
+  signedIn: boolean,
   signIn: Member['signIn'],
 ) {
   const queue = useRef(Promise.resolve());
   function save(circle?: CircleId) {
     if (!student) {
-      signIn('register', 'Create an account or sign in to join campus circles.');
+      if (!signedIn) {
+        signIn(
+          'register',
+          circle
+            ? 'Create an account or sign in to join campus circles.'
+            : 'Create an account or sign in to protect your speaking streak.',
+        );
+      } else {
+        setError('Student tools require a student account. Sign out above to switch profiles.');
+      }
       return;
     }
     if (!state) return;
@@ -111,7 +121,7 @@ function useWorkspace({ user, signIn }: Member) {
   const student = user?.role === 'student';
   const [verifiedPassport, setPassport] = useState<VerifiedPassportSnapshot | null>(null);
   const profile = useProfile(student);
-  const changes = useChanges(profile, student, signIn);
+  const changes = useChanges(profile, student, user !== null, signIn);
   const { setDirty } = profile;
   const onPassportUpdated = (snapshot: VerifiedPassportSnapshot) => {
     setPassport(snapshot);
@@ -185,6 +195,8 @@ function Credentials({
     <>
       <RecruiterVerifierPortal
         isAuthenticated={w.student}
+        isSignedIn={member.user !== null}
+        onRequireAuth={member.signIn}
         studentId={studentId}
         studentName={studentName}
         studentRole={w.student ? 'Student workspace' : 'Sign in to save progress'}
@@ -238,6 +250,8 @@ function Tools({ member, workspace: w }: ToolProps) {
       />
       <SpeakerBooth
         isAuthenticated={w.student}
+        isSignedIn={member.user !== null}
+        onRequireAuth={member.signIn}
         studentName={studentName}
         motionBudget={motionBudget}
         savedSessions={w.sessions}
@@ -250,10 +264,24 @@ function Tools({ member, workspace: w }: ToolProps) {
   );
 }
 function Previews({ member, w }: { member: Member; w: ReturnType<typeof useWorkspace> }) {
-  const open = (hash?: string) => {
-    location.href = hash === '#recruiter-portal-section' ? '/verify' : '/studio#speaker-booth-section';
-  };
   const motion = useBatteryAdaptiveMotion();
+  const open = (hash?: string) => {
+    if (hash === '#recruiter-portal-section') {
+      location.href = '/verify';
+      return;
+    }
+    const targetId = (hash ?? '#speaker-booth-section').replace(/^#/, '');
+    const targetEl = document.getElementById(targetId);
+    if (targetEl !== null) {
+      history.replaceState(null, '', `#${targetId}`);
+      targetEl.scrollIntoView({
+        behavior: motion.reducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+      return;
+    }
+    location.href = `/studio#${targetId}`;
+  };
   return (
     <details className="previews">
       <summary>Microphone check and passport preview</summary>

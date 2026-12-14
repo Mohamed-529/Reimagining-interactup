@@ -48,6 +48,8 @@ interface WindowWithSpeechRecognition extends Window {
 
 interface SpeakerBoothProps {
   readonly isAuthenticated: boolean;
+  readonly isSignedIn?: boolean;
+  readonly onRequireAuth?: (mode: 'register' | 'login', message?: string) => void;
   readonly studentName: string;
   readonly motionBudget: MotionBudgetState;
   readonly savedSessions: readonly SpeakerSessionDetailResponse[];
@@ -126,6 +128,8 @@ async function resolveUploadedAudioDuration(file: File): Promise<number> {
 
 export function SpeakerBooth({
   isAuthenticated,
+  isSignedIn = false,
+  onRequireAuth,
   studentName,
   motionBudget,
   savedSessions,
@@ -158,6 +162,7 @@ export function SpeakerBooth({
   const [mintedNotice, setMintedNotice] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -202,7 +207,7 @@ export function SpeakerBooth({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    ctx.strokeStyle = 'rgba(60, 75, 102, 0.45)';
+    ctx.strokeStyle = 'rgba(23, 22, 29, 0.16)';
     ctx.beginPath();
     ctx.moveTo(16, height - 18);
     ctx.lineTo(width - 16, height - 18);
@@ -218,7 +223,7 @@ export function SpeakerBooth({
       const barH = 10 + clamped * (height - 34);
       const x = 18 + idx * step + (step - barWidth) * 0.5;
       const y = height - 18 - barH;
-      ctx.fillStyle = idx % 4 === 0 ? activeColor : 'rgba(244, 246, 250, 0.78)';
+      ctx.fillStyle = idx % 4 === 0 ? activeColor : 'rgba(23, 22, 29, 0.24)';
       ctx.fillRect(x, y, barWidth, barH);
     });
   };
@@ -273,13 +278,17 @@ export function SpeakerBooth({
     return capturedBlob;
   };
 
-  useEffect(() => {
-    mountedRef.current = true;
+  const drawIdleWaveform = (): void => {
     const baseline = Array.from({ length: 28 }, (_, idx) => {
       const norm = idx / 27;
       return 0.14 + Math.sin(norm * Math.PI) * 0.18;
     });
-    drawWaveformBars(baseline, '#38bdf8');
+    drawWaveformBars(baseline, '#6033de');
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    drawIdleWaveform();
 
     return () => {
       mountedRef.current = false;
@@ -287,6 +296,7 @@ export function SpeakerBooth({
       void stopAudioCapture();
       abortControllerRef.current?.abort();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -362,15 +372,35 @@ export function SpeakerBooth({
     }
   };
 
+  const ensureStudentAuth = (promptMessage: string): boolean => {
+    if (isAuthenticated) {
+      return true;
+    }
+    if (!isSignedIn && onRequireAuth !== undefined) {
+      setStatus('idle');
+      setStatusNote(promptMessage);
+      onRequireAuth('register', promptMessage);
+      return false;
+    }
+    setStatus('error');
+    setStatusNote(
+      isSignedIn
+        ? 'Speaking Studio sessions require a student account. Sign out above to switch to a student profile.'
+        : promptMessage,
+    );
+    return false;
+  };
+
   const submitAudioUpload = async (
     audioBlob: Blob,
     filename: string,
     durationSec: number,
     fallbackText?: string,
   ): Promise<void> => {
-    if (!isAuthenticated || currentTopic === undefined) {
-      setStatus('error');
-      setStatusNote('Sign in or create a free student account above before uploading audio.');
+    if (
+      !ensureStudentAuth('Create a free student account or sign in to upload and analyze audio.') ||
+      currentTopic === undefined
+    ) {
       return;
     }
 
@@ -384,7 +414,7 @@ export function SpeakerBooth({
       const norm = idx / 27;
       return 0.28 + Math.sin(norm * Math.PI) * 0.55;
     });
-    drawWaveformBars(simulatedBars, '#34d399');
+    drawWaveformBars(simulatedBars, '#0b6e4f');
 
     try {
       const detail = await uploadAudioSpeakerSession({
@@ -413,11 +443,11 @@ export function SpeakerBooth({
     pitchTranscript: string,
     durationSec: number,
   ): Promise<void> => {
-    if (!isAuthenticated) {
-      setStatus('error');
-      setStatusNote(
-        'Sign in or create a free student account at the top to record verified speaking sessions.',
-      );
+    if (
+      !ensureStudentAuth(
+        'Create a free student account or sign in to analyze speaking sessions and save progress.',
+      )
+    ) {
       return;
     }
 
@@ -440,7 +470,7 @@ export function SpeakerBooth({
       const norm = idx / 27;
       return 0.25 + Math.sin(norm * Math.PI) * (0.4 + ((idx * 17) % 10) * 0.04);
     });
-    drawWaveformBars(simulatedBars, '#f59e0b');
+    drawWaveformBars(simulatedBars, '#6033de');
 
     try {
       const finalEvent = await streamSpeakerDiagnostics(
@@ -468,11 +498,17 @@ export function SpeakerBooth({
 
       if (finalEvent.qualifies_for_passport === true) {
         setStatusNote(
-          `Verified in ${String(finalEvent.latency_ms)}ms · ${finalEvent.confidence_tier} delivery passed all 5 evidence checks and saved to your session history.`,
+          `Verified in ${String(finalEvent.latency_ms)}ms · ${finalEvent.confidence_tier} delivery passed all evidence checks and saved to your session history.`,
         );
       } else {
+        const checks = finalEvent.evidence_checks ?? [];
+        const failedChecks = checks.filter((c) => !c.passed);
+        const onlyAudioProvenanceMissing =
+          failedChecks.length === 1 && failedChecks[0]?.rule_id === 'trusted_audio_provenance';
         setStatusNote(
-          'Session saved as Needs Practice. Review the failed evidence checks below before minting a Growth Passport badge.',
+          onlyAudioProvenanceMissing
+            ? 'Guided practice coaching saved to your history. Record or upload real audio with server speech transcription to unlock a Growth Passport badge.'
+            : 'Session saved as Needs Practice. Review the failed evidence checks below before minting a Growth Passport badge.',
         );
       }
       await onSessionCompleted();
@@ -518,9 +554,11 @@ export function SpeakerBooth({
   finalizeMicRef.current = finalizeAndAnalyzeLiveMic;
 
   const handleStartLiveMic = async (): Promise<void> => {
-    if (!isAuthenticated) {
-      setStatus('error');
-      setStatusNote('Sign in or create a student account above before recording a live session.');
+    if (
+      !ensureStudentAuth(
+        'Create a free student account or sign in before recording a live 30-second microphone session.',
+      )
+    ) {
       return;
     }
 
@@ -618,7 +656,7 @@ export function SpeakerBooth({
         }
         analyserRef.current.getByteFrequencyData(bins);
         const normalized = Array.from(bins.slice(0, 28), (value) => value / 255);
-        drawWaveformBars(normalized, '#34d399');
+        drawWaveformBars(normalized, '#0b6e4f');
         if (motionBudget.shouldAnimate3D) {
           rafIdRef.current = window.requestAnimationFrame(renderMicLoop);
         }
@@ -641,6 +679,20 @@ export function SpeakerBooth({
         );
       }
     }
+  };
+
+  const handleUploadButtonClick = (): void => {
+    if (status === 'streaming') {
+      return;
+    }
+    if (
+      !ensureStudentAuth(
+        'Create a free student account or sign in to upload and analyze an audio clip.',
+      )
+    ) {
+      return;
+    }
+    audioInputRef.current?.click();
   };
 
   const handleAudioFileSelected = (event: ChangeEvent<HTMLInputElement>): void => {
@@ -714,16 +766,42 @@ export function SpeakerBooth({
     }
   };
 
-  const handleShuffleTopic = (): void => {
-    setTopicIndex((prev) => (prev + 1) % SPEAKER_BOOTH_TOPICS.length);
+  const resetScenarioState = (nextIndex: number): void => {
+    captureGenRef.current += 1;
+    void stopAudioCapture();
+    abortControllerRef.current?.abort();
+    setTopicIndex(nextIndex);
+    setTranscript('');
     setElapsedSeconds(0);
+    setStatus('idle');
+    setStreamEvents([]);
+    setLatestMetrics(null);
+    setLastSessionId(null);
+    setLastQualifiesForPassport(false);
+    setLastEvidenceStatus(null);
+    setLastEvidenceChecks([]);
+    setLastStrengths([]);
+    setLastImprovements([]);
+    setLastNewlyEarned([]);
+    setLastAudioVerified(false);
     setMintedNotice(null);
+    setStatusNote(
+      isAuthenticated
+        ? 'Scenario updated. Run Guided Practice Demo, start your live 30s mic, upload audio, or type a pitch.'
+        : 'Sign in or create a free account, or click any practice action below to get started.',
+    );
+    drawIdleWaveform();
+  };
+
+  const handleShuffleTopic = (): void => {
+    resetScenarioState((topicIndex + 1) % SPEAKER_BOOTH_TOPICS.length);
   };
 
   const handleSelectScenario = (index: number): void => {
-    setTopicIndex(index);
-    setElapsedSeconds(0);
-    setMintedNotice(null);
+    if (index === topicIndex && status === 'idle') {
+      return;
+    }
+    resetScenarioState(index);
   };
 
   const remainingSeconds = Math.max(0, 30 - elapsedSeconds);
@@ -753,6 +831,7 @@ export function SpeakerBooth({
           type="button"
           className="btn btn-secondary"
           data-testid="shuffle-topic-button"
+          disabled={status === 'streaming'}
           onClick={handleShuffleTopic}
         >
           Next Scenario
@@ -775,6 +854,7 @@ export function SpeakerBooth({
               className={`scenario-pill${isSelected ? ' scenario-pill-active' : ''}`}
               aria-pressed={isSelected}
               data-testid={`scenario-btn-${scenario.id}`}
+              disabled={status === 'streaming'}
               onClick={() => {
                 handleSelectScenario(idx);
               }}
@@ -828,6 +908,7 @@ export function SpeakerBooth({
             <button
               type="button"
               className="btn btn-secondary"
+              data-testid="start-live-mic-button"
               disabled={status === 'streaming'}
               onClick={() => {
                 void handleStartLiveMic();
@@ -836,21 +917,27 @@ export function SpeakerBooth({
               {status === 'recording' ? 'Stop & Analyze Mic' : 'Start Live 30s Mic'}
             </button>
 
-            <label
-              htmlFor="booth-audio-upload-input"
-              className="btn btn-secondary audio-upload-label"
+            <button
+              type="button"
+              className="btn btn-secondary"
+              data-testid="upload-audio-button"
+              disabled={status === 'streaming'}
+              onClick={handleUploadButtonClick}
             >
               Upload Audio Clip
-              <input
-                id="booth-audio-upload-input"
-                type="file"
-                accept="audio/wav,audio/webm,audio/ogg,audio/mpeg,audio/mp4"
-                className="sr-only"
-                data-testid="audio-upload-input"
-                disabled={status === 'streaming' || !isAuthenticated}
-                onChange={handleAudioFileSelected}
-              />
-            </label>
+            </button>
+            <input
+              ref={audioInputRef}
+              id="booth-audio-upload-input"
+              type="file"
+              aria-label="Upload audio clip"
+              tabIndex={-1}
+              accept="audio/wav,audio/webm,audio/ogg,audio/mpeg,audio/mp4"
+              className="sr-only"
+              data-testid="audio-upload-input"
+              disabled={status === 'streaming'}
+              onChange={handleAudioFileSelected}
+            />
 
             <button
               type="button"

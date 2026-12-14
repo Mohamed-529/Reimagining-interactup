@@ -132,7 +132,16 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
   test('renders split-scroll impact story landmarks and switches pinned milestone artifacts in /studio', async ({
     page,
   }) => {
+    await page.goto('/partners');
+    const partnersBg = await page.evaluate(() => window.getComputedStyle(document.body).backgroundColor);
+
     await page.goto('/studio');
+    await expect(page.getByTestId('studio-route-root')).toBeVisible();
+    const studioBg = await page.evaluate(() => {
+      const studioRoot = document.querySelector('.main-studio');
+      return studioRoot !== null ? window.getComputedStyle(studioRoot).backgroundColor : null;
+    });
+    expect(studioBg).toBe(partnersBg);
 
     const storySection = page.locator('#impact-story-section');
     await expect(storySection).toBeVisible();
@@ -146,10 +155,23 @@ test.describe('InteractUp Nexus 3D — Cinematic Showcase, Studio Routing, Acces
     const pinnedStage = page.getByTestId('pinned-story-stage');
     await expect(pinnedStage).toBeVisible();
 
-    await pinnedStage.getByRole('button', { name: '02' }).click();
+    // Scroll down to Stage 03 on the left and confirm the right stage stays sticky inside the viewport
+    await page.getByTestId('story-chapter-university-circles').scrollIntoViewIfNeeded();
+    const stickyBounds = await pinnedStage.boundingBox();
+    expect(stickyBounds).not.toBeNull();
+    expect(stickyBounds!.y).toBeGreaterThanOrEqual(0);
+    expect(stickyBounds!.y).toBeLessThan(260);
+
+    await page
+      .getByTestId('story-chapter-streak-ladder')
+      .getByRole('button', { name: /preview artifact|pinned on stage/i })
+      .click();
     await expect(page.getByTestId('active-story-artifact')).toContainText('STREAK PAUSE DEMO');
 
-    await pinnedStage.getByRole('button', { name: '04' }).click();
+    await page
+      .getByTestId('story-chapter-career-vault')
+      .getByRole('button', { name: /preview artifact|pinned on stage/i })
+      .click();
     await expect(page.getByTestId('active-story-artifact')).toContainText('SELECTIVE SHARING');
   });
 

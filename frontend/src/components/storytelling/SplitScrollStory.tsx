@@ -1,6 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AnimatePresence,
   type MotionValue,
   motion,
   useMotionValueEvent,
@@ -164,21 +163,21 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
         role="img"
         aria-label="30-second Speaking Studio cadence and clarity preview"
       >
-        <rect x="12" y="12" width="336" height="166" rx="10" fill="#090A0F" stroke="#252F40" />
-        <line x1="28" y1="142" x2="332" y2="142" stroke="#3C4B66" strokeDasharray="4 4" />
+        <rect x="12" y="12" width="336" height="166" rx="10" fill="#F8F7FC" stroke="#D8D4E8" />
+        <line x1="28" y1="142" x2="332" y2="142" stroke="#C5C2D4" strokeDasharray="4 4" />
         {heights.map((barHeight, index) => {
           const x = 36 + index * 22;
           const y = 142 - barHeight;
-          const fill = index === 6 || index === 8 ? '#F59E0B' : '#38BDF8';
+          const fill = index === 6 || index === 8 ? '#6033DE' : '#9F85F0';
           return <rect key={index} x={x} y={y} width="12" height={barHeight} rx="3" fill={fill} />;
         })}
-        <text x="28" y="34" fill="#B7C3D6" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="11">
+        <text x="28" y="34" fill="#484654" fontFamily="Inter, sans-serif" fontWeight="600" fontSize="11">
           Illustrative · 142 WPM
         </text>
-        <text x="242" y="34" fill="#34D399" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="11">
+        <text x="236" y="34" fill="#0B6E4F" fontFamily="Inter, sans-serif" fontWeight="700" fontSize="11">
           Example: 0 Fillers
         </text>
-        <text x="28" y="164" fill="#93A2B8" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        <text x="28" y="164" fill="#585666" fontFamily="Inter, sans-serif" fontSize="10">
           Example scores · Not a real session
         </text>
       </svg>
@@ -195,24 +194,24 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
         role="img"
         aria-label="Pause-on-Loss Streak Ladder resilience schematic"
       >
-        <rect x="12" y="12" width="336" height="166" rx="10" fill="#090A0F" stroke="#252F40" />
+        <rect x="12" y="12" width="336" height="166" rx="10" fill="#F8F7FC" stroke="#D8D4E8" />
         <path
           d="M38 144 L106 144 L106 116 L176 116 L176 86 L248 86 L248 56 L322 56"
-          stroke="#F59E0B"
+          stroke="#6033DE"
           strokeWidth="3"
           strokeLinecap="round"
         />
-        <circle cx="106" cy="116" r="6" fill="#38BDF8" />
-        <circle cx="176" cy="86" r="6" fill="#38BDF8" />
-        <circle cx="248" cy="56" r="9" fill="#090A0F" stroke="#34D399" strokeWidth="3" />
-        <rect x="176" y="114" width="152" height="44" rx="8" fill="#171D28" stroke="#34D399" />
-        <text x="190" y="133" fill="#34D399" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        <circle cx="106" cy="116" r="6" fill="#7C56E8" />
+        <circle cx="176" cy="86" r="6" fill="#7C56E8" />
+        <circle cx="248" cy="56" r="9" fill="#FFFFFF" stroke="#0B6E4F" strokeWidth="3" />
+        <rect x="176" y="114" width="152" height="44" rx="8" fill="#FFFFFF" stroke="#0B6E4F" />
+        <text x="190" y="133" fill="#0B6E4F" fontFamily="Inter, sans-serif" fontWeight="700" fontSize="10">
           Pause-on-Loss Protected
         </text>
-        <text x="190" y="149" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="11">
+        <text x="190" y="149" fill="#17161D" fontFamily="Inter, sans-serif" fontWeight="600" fontSize="11">
           Sample 42-Day Rung
         </text>
-        <text x="28" y="36" fill="#B7C3D6" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="11">
+        <text x="28" y="36" fill="#484654" fontFamily="Inter, sans-serif" fontWeight="600" fontSize="11">
           Streak Ladder · Zero-Reset Shield
         </text>
       </svg>
@@ -229,25 +228,25 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
         role="img"
         aria-label="University Immersion peer circles network preview"
       >
-        <rect x="12" y="12" width="336" height="166" rx="10" fill="#090A0F" stroke="#252F40" />
-        <ellipse cx="180" cy="100" rx="122" ry="48" stroke="#3C4B66" strokeDasharray="4 4" />
-        <line x1="180" y1="100" x2="88" y2="70" stroke="#38BDF8" strokeWidth="1.5" />
-        <line x1="180" y1="100" x2="274" y2="70" stroke="#F59E0B" strokeWidth="1.5" />
-        <line x1="180" y1="100" x2="180" y2="148" stroke="#34D399" strokeWidth="1.5" />
-        <circle cx="180" cy="100" r="18" fill="#171D28" stroke="#F59E0B" strokeWidth="2.5" />
-        <circle cx="88" cy="70" r="10" fill="#38BDF8" />
-        <circle cx="274" cy="70" r="10" fill="#F59E0B" />
-        <circle cx="180" cy="148" r="10" fill="#34D399" />
-        <text x="42" y="54" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        <rect x="12" y="12" width="336" height="166" rx="10" fill="#F8F7FC" stroke="#D8D4E8" />
+        <ellipse cx="180" cy="100" rx="122" ry="48" stroke="#C5C2D4" strokeDasharray="4 4" />
+        <line x1="180" y1="100" x2="88" y2="70" stroke="#6033DE" strokeWidth="1.8" />
+        <line x1="180" y1="100" x2="274" y2="70" stroke="#D97706" strokeWidth="1.8" />
+        <line x1="180" y1="100" x2="180" y2="148" stroke="#0B6E4F" strokeWidth="1.8" />
+        <circle cx="180" cy="100" r="18" fill="#FFFFFF" stroke="#6033DE" strokeWidth="2.5" />
+        <circle cx="88" cy="70" r="10" fill="#6033DE" />
+        <circle cx="274" cy="70" r="10" fill="#D97706" />
+        <circle cx="180" cy="148" r="10" fill="#0B6E4F" />
+        <text x="42" y="54" fill="#17161D" fontFamily="Inter, sans-serif" fontWeight="600" fontSize="10">
           Wellness
         </text>
-        <text x="242" y="54" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        <text x="242" y="54" fill="#17161D" fontFamily="Inter, sans-serif" fontWeight="600" fontSize="10">
           Launchpad
         </text>
-        <text x="156" y="170" fill="#34D399" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        <text x="156" y="170" fill="#0B6E4F" fontFamily="Inter, sans-serif" fontWeight="700" fontSize="10">
           Fluency
         </text>
-        <text x="28" y="32" fill="#B7C3D6" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+        <text x="28" y="32" fill="#484654" fontFamily="Inter, sans-serif" fontWeight="600" fontSize="10">
           Campus Circles · Concept Illustration
         </text>
       </svg>
@@ -263,35 +262,35 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
       role="img"
       aria-label="Growth Passport selective privacy comparison"
     >
-      <rect x="12" y="12" width="336" height="166" rx="10" fill="#090A0F" stroke="#252F40" />
-      <rect x="26" y="46" width="146" height="114" rx="8" fill="#10141C" stroke="#34D399" />
-      <text x="38" y="68" fill="#34D399" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+      <rect x="12" y="12" width="336" height="166" rx="10" fill="#F8F7FC" stroke="#D8D4E8" />
+      <rect x="26" y="46" width="146" height="114" rx="8" fill="#FFFFFF" stroke="#0B6E4F" />
+      <text x="38" y="68" fill="#0B6E4F" fontFamily="Inter, sans-serif" fontWeight="700" fontSize="10">
         Shared with Recruiters
       </text>
-      <text x="38" y="92" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+      <text x="38" y="92" fill="#17161D" fontFamily="Inter, sans-serif" fontWeight="600" fontSize="10">
         Tier: Keynote
       </text>
-      <text x="38" y="114" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+      <text x="38" y="114" fill="#17161D" fontFamily="Inter, sans-serif" fontWeight="600" fontSize="10">
         Example: 42 days
       </text>
-      <text x="38" y="136" fill="#F4F6FA" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+      <text x="38" y="136" fill="#17161D" fontFamily="Inter, sans-serif" fontWeight="600" fontSize="10">
         Example: 1,280 pts
       </text>
 
-      <rect x="188" y="46" width="146" height="114" rx="8" fill="#10141C" stroke="#FB7185" />
-      <text x="200" y="68" fill="#FB7185" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+      <rect x="188" y="46" width="146" height="114" rx="8" fill="#FFFFFF" stroke="#A61B3A" />
+      <text x="200" y="68" fill="#A61B3A" fontFamily="Inter, sans-serif" fontWeight="700" fontSize="10">
         Sealed Private Vault
       </text>
-      <text x="200" y="92" fill="#93A2B8" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+      <text x="200" y="92" fill="#484654" fontFamily="Inter, sans-serif" fontSize="10">
         Demerits: Hidden
       </text>
-      <text x="200" y="114" fill="#93A2B8" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+      <text x="200" y="114" fill="#484654" fontFamily="Inter, sans-serif" fontSize="10">
         Coach Notes: Hidden
       </text>
-      <text x="200" y="136" fill="#93A2B8" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+      <text x="200" y="136" fill="#484654" fontFamily="Inter, sans-serif" fontSize="10">
         Email: Hidden
       </text>
-      <text x="28" y="32" fill="#B7C3D6" fontFamily="Plus Jakarta Sans, sans-serif" fontSize="10">
+      <text x="28" y="32" fill="#484654" fontFamily="Inter, sans-serif" fontWeight="600" fontSize="10">
         Illustrative Passport · Not Verified
       </text>
     </svg>
@@ -301,60 +300,79 @@ function MilestoneArtifactSvg({ id }: { readonly id: StoryMilestoneId }): ReactN
 export function SplitScrollStory({ reducedMotion }: SplitScrollStoryProps): ReactNode {
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const chapterNodesRef = useRef<(HTMLElement | null)[]>([]);
+  const sectionRef = useRef<HTMLElement>(null);
+  const manualLockUntilRef = useRef<number>(0);
 
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') {
-      return;
-    }
+    let rafId = 0;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const idxAttr = entry.target.getAttribute('data-story-index');
-            if (idxAttr !== null) {
-              const parsed = Number.parseInt(idxAttr, 10);
-              if (!Number.isNaN(parsed)) {
-                setActiveIndex(parsed);
-              }
-            }
-          }
-        }
-      },
-      {
-        rootMargin: '-28% 0px -46% 0px',
-        threshold: 0.2,
-      },
-    );
-
-    const nodes = chapterNodesRef.current;
-    nodes.forEach((node, index) => {
-      if (node !== null) {
-        node.setAttribute('data-story-index', String(index));
-        observer.observe(node);
+    const syncChapterWithScroll = (): void => {
+      rafId = 0;
+      if (performance.now() < manualLockUntilRef.current) {
+        return;
       }
-    });
+      const section = sectionRef.current;
+      if (section === null) {
+        return;
+      }
+      const sectionRect = section.getBoundingClientRect();
+      if (sectionRect.bottom < 0 || sectionRect.top > window.innerHeight) {
+        return;
+      }
+
+      const anchorY = window.innerHeight * 0.42;
+      let bestIndex = 0;
+      let bestDistance = Number.POSITIVE_INFINITY;
+
+      chapterNodesRef.current.forEach((node, index) => {
+        if (node === null) {
+          return;
+        }
+        const rect = node.getBoundingClientRect();
+        const centerY = rect.top + rect.height * 0.5;
+        const distance = Math.abs(centerY - anchorY);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestIndex = index;
+        }
+      });
+
+      setActiveIndex((prev) => (prev === bestIndex ? prev : bestIndex));
+    };
+
+    const scheduleSync = (): void => {
+      if (rafId === 0) {
+        rafId = window.requestAnimationFrame(syncChapterWithScroll);
+      }
+    };
+
+    window.addEventListener('scroll', scheduleSync, { passive: true });
+    window.addEventListener('resize', scheduleSync, { passive: true });
+    syncChapterWithScroll();
 
     return () => {
-      observer.disconnect();
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
+      window.removeEventListener('scroll', scheduleSync);
+      window.removeEventListener('resize', scheduleSync);
     };
   }, []);
 
   const activeMilestone = IMPACT_STORY_MILESTONES[activeIndex] ?? IMPACT_STORY_MILESTONES[0];
 
   const handleSelectMilestone = (index: number): void => {
+    manualLockUntilRef.current = performance.now() + 750;
     setActiveIndex(index);
-    const targetNode = chapterNodesRef.current[index];
-    if (targetNode !== null && targetNode !== undefined) {
-      targetNode.scrollIntoView({
-        behavior: reducedMotion ? 'auto' : 'smooth',
-        block: 'center',
-      });
-    }
   };
+
+  const slideTransition = reducedMotion
+    ? { duration: 0 }
+    : { duration: 0.42, ease: [0.22, 1, 0.36, 1] as const };
 
   return (
     <section
+      ref={sectionRef}
       id="impact-story-section"
       className="editorial-section editorial-band-subtle story-section"
       aria-labelledby="story-section-heading"
@@ -381,7 +399,7 @@ export function SplitScrollStory({ reducedMotion }: SplitScrollStoryProps): Reac
               isActive={index === activeIndex}
               reducedMotion={reducedMotion}
               onActivate={() => {
-                setActiveIndex(index);
+                handleSelectMilestone(index);
               }}
               registerNode={(node) => {
                 chapterNodesRef.current[index] = node;
@@ -392,56 +410,66 @@ export function SplitScrollStory({ reducedMotion }: SplitScrollStoryProps): Reac
 
         <aside className="story-stage-col" aria-label="Pinned InteractUp milestone artifact stage">
           <div className="story-stage-sticky" data-testid="pinned-story-stage">
-            <div className="story-stage-controls" role="group" aria-label="Jump to story milestone">
-              {IMPACT_STORY_MILESTONES.map((milestone, index) => (
-                <button
-                  key={milestone.id}
-                  type="button"
-                  className="story-step-btn"
-                  aria-pressed={index === activeIndex}
-                  onClick={() => {
-                    handleSelectMilestone(index);
-                  }}
-                >
-                  {milestone.stepNumber}
-                </button>
-              ))}
+            <div className="story-stage-top">
+              {activeMilestone !== undefined && (
+                <div className="story-stage-controls">
+                  <span className="metric-label">{activeMilestone.stageLabel}</span>
+                  <span className="story-stage-direction-hint">
+                    Stage {activeMilestone.stepNumber} / 04
+                  </span>
+                </div>
+              )}
+
+              <div className="story-progress-rail" aria-hidden="true">
+                <motion.div
+                  className="story-progress-shuttle"
+                  animate={{ x: `${String(activeIndex * 100)}%` }}
+                  transition={slideTransition}
+                />
+              </div>
             </div>
 
-            {activeMilestone !== undefined && (
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeMilestone.id}
-                  className="story-artifact-frame"
-                  data-testid="active-story-artifact"
-                  initial={reducedMotion ? false : { opacity: 0, scale: 0.985 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={reducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.985 }}
-                  transition={{
-                    duration: reducedMotion ? 0 : 0.24,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                >
-                  <div className="artifact-header">
-                    <div>
-                      <span className="metric-label">{activeMilestone.artifactMetricLabel}</span>
-                      <h3 className="artifact-title">{activeMilestone.artifactTitle}</h3>
+            <div className="story-horizontal-viewport">
+              <motion.div
+                className="story-horizontal-track"
+                animate={{ x: `-${String(activeIndex * 100)}%` }}
+                transition={slideTransition}
+              >
+                {IMPACT_STORY_MILESTONES.map((milestone, index) => {
+                  const isSlideActive = index === activeIndex;
+                  return (
+                    <div
+                      key={milestone.id}
+                      className="story-horizontal-slide"
+                      aria-hidden={!isSlideActive}
+                    >
+                      <div
+                        className="story-artifact-frame"
+                        {...(isSlideActive ? { 'data-testid': 'active-story-artifact' } : {})}
+                      >
+                        <div className="artifact-header">
+                          <div>
+                            <span className="metric-label">{milestone.artifactMetricLabel}</span>
+                            <h3 className="artifact-title">{milestone.artifactTitle}</h3>
+                          </div>
+                          <span className="badge badge-verified">
+                            {milestone.artifactMetricValue}
+                          </span>
+                        </div>
+
+                        <MilestoneArtifactSvg id={milestone.id} />
+
+                        <ul className="artifact-bullet-list">
+                          {milestone.artifactBullets.map((bullet) => (
+                            <li key={bullet}>{bullet}</li>
+                          ))}
+                        </ul>
+                      </div>
                     </div>
-                    <span className="badge badge-verified">
-                      {activeMilestone.artifactMetricValue}
-                    </span>
-                  </div>
-
-                  <MilestoneArtifactSvg id={activeMilestone.id} />
-
-                  <ul className="artifact-bullet-list">
-                    {activeMilestone.artifactBullets.map((bullet) => (
-                      <li key={bullet}>{bullet}</li>
-                    ))}
-                  </ul>
-                </motion.div>
-              </AnimatePresence>
-            )}
+                  );
+                })}
+              </motion.div>
+            </div>
           </div>
         </aside>
       </div>

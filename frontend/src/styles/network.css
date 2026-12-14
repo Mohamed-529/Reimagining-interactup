@@ -62,6 +62,9 @@ body {
 }
 .public :disabled {
   opacity: 0.65;
+  cursor: not-allowed;
+}
+.public [aria-busy='true'] {
   cursor: wait;
 }
 .public :where(h1, h2, h3, p, figure, dl, dd) {
@@ -773,27 +776,235 @@ body {
   padding: 4px 8px;
   font-size: 0.82rem;
 }
-.main-studio,
-.auth-modal-backdrop {
+.main-studio {
+  color-scheme: light;
+  background: var(--paper);
+  color: var(--ink);
+  overflow-wrap: break-word;
+  --bg-void: var(--paper);
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-inset: #f4f2fa;
+  --border-subtle: #dfdee4;
+  --border-strong: #c5c2d4;
+  --border-accent: rgba(96, 51, 222, 0.34);
+  --hairline: #dfdee4;
+  --hairline-strong: #c5c2d4;
+  --text-primary: #17161d;
+  --text-secondary: #484654;
+  --text-muted: #585666;
+  --text-on-accent: #ffffff;
+  --accent-signal: #6033de;
+  --accent-signal-hover: #4e24c6;
+  --accent-verified: #0b6e4f;
+  --accent-verified-bg: #e7f7f0;
+  --accent-cyan: #4d29b8;
+  --accent-cyan-bg: #f1eefb;
+  --accent-redacted: #a61b3a;
+  --accent-redacted-bg: #fdeef2;
+  --focus-ring: 0 0 0 3px rgba(96, 51, 222, 0.35);
+}
+.auth-modal-backdrop,
+.judge-overlay-root {
   color-scheme: dark;
-  color: var(--text-primary);
+  color: #f4f6fa;
+  --bg-void: #070b10;
+  --bg-surface: #0e131b;
+  --bg-elevated: #151c27;
+  --bg-inset: #0a0e14;
+  --border-subtle: #252f40;
+  --border-strong: #3c4b66;
+  --hairline: rgba(244, 246, 250, 0.14);
+  --hairline-strong: rgba(244, 246, 250, 0.26);
+  --text-primary: #f4f6fa;
+  --text-secondary: #b7c3d6;
+  --text-muted: #93a2b8;
+  --text-on-accent: #080a0e;
   --violet: #c6afff;
   --muted: #bdc8db;
   --ink: white;
   --accent-signal: #cabaff;
   --accent-signal-hover: #ece6ff;
   --accent-cyan: #d8caff;
+  --accent-verified: #34d399;
+  --accent-verified-bg: rgba(52, 211, 153, 0.12);
+  --accent-redacted: #fb7185;
+  --accent-redacted-bg: rgba(251, 113, 133, 0.12);
 }
 .main-studio .actions a {
-  color: var(--accent-signal);
+  color: var(--violet);
+  font-weight: 600;
   font-size: 0.96rem;
+}
+.main-studio .actions a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .main-studio .previews {
   width: 100%;
+  margin-top: var(--space-5);
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-5);
+}
+.main-studio .previews > summary {
   cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+  padding-block: 0.4rem;
 }
 .main-studio .previews .stack {
   padding-block: 24px;
+}
+.main-studio .studio-banner-heading,
+.main-studio .preview-editorial-heading,
+.main-studio .passport-card-holder {
+  color: var(--ink);
+}
+.main-studio .studio-banner-lead,
+.main-studio .preview-editorial-copy {
+  color: var(--text-secondary);
+}
+.main-studio .cinematic-kicker,
+.main-studio .preview-kicker {
+  color: var(--violet);
+}
+.main-studio .editorial-band-subtle {
+  background: #f7f5fc;
+  border-color: var(--line);
+}
+.main-studio .morph-module-card,
+.main-studio .circle-hud-card,
+.main-studio .booth-hud-col,
+.main-studio .history-panel,
+.main-studio .claim-card,
+.main-studio .streak-sim-box,
+.main-studio .story-stage-sticky {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 28px rgba(23, 22, 29, 0.05);
+}
+.main-studio .booth-topic-banner,
+.main-studio .booth-waveform-frame,
+.main-studio .status-banner,
+.main-studio .token-box,
+.main-studio .landing-passport-card {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--text-secondary);
+}
+.main-studio .scenario-pill {
+  background: #ffffff;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+}
+.main-studio .scenario-pill:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--violet);
+}
+.main-studio .scenario-pill-active {
+  background: var(--violet);
+  color: #ffffff;
+  border-color: var(--violet);
+}
+.main-studio .booth-timer {
+  background: #f1eefb;
+  color: var(--violet);
+  border-color: rgba(96, 51, 222, 0.3);
+}
+.main-studio .orbital-canvas-panel {
+  background:
+    radial-gradient(circle at 50% 44%, rgba(96, 51, 222, 0.09), transparent 48%),
+    radial-gradient(circle at 28% 66%, rgba(11, 110, 79, 0.06), transparent 52%),
+    #f6f4fc;
+  border: 1px solid var(--line);
+}
+.main-studio .stage-tooltip-bar {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--line);
+  color: var(--text-secondary);
+  box-shadow: 0 6px 18px rgba(23, 22, 29, 0.06);
+}
+.main-studio .passport-3d-card {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(96, 51, 222, 0.1), transparent 46%),
+    radial-gradient(circle at 12% 92%, rgba(11, 110, 79, 0.08), transparent 48%),
+    #ffffff;
+  border: 1px solid var(--border-strong);
+  box-shadow:
+    0 0 0 1px rgba(96, 51, 222, 0.08),
+    0 18px 40px rgba(23, 22, 29, 0.08);
+}
+.main-studio .passport-stat-cell {
+  background: #f7f5fc;
+  border-color: var(--line);
+}
+.main-studio .badge-verified {
+  border-color: rgba(11, 110, 79, 0.32);
+}
+.main-studio .badge-cyan {
+  border-color: rgba(77, 41, 184, 0.28);
+}
+.main-studio .badge-redacted {
+  border-color: rgba(166, 27, 58, 0.32);
+}
+.main-studio .evidence-pass,
+.main-studio .passport-col-label {
+  color: var(--accent-verified);
+}
+.main-studio .evidence-fail,
+.main-studio .passport-col-label-sealed,
+.main-studio .sealed-value {
+  color: var(--accent-redacted);
+}
+.main-studio .verify-error-banner {
+  background: #fdeef2;
+  border-color: rgba(166, 27, 58, 0.38);
+  color: #7c1129;
+}
+.main-studio .landing-preview-band,
+.main-studio .landing-passport-band {
+  background: transparent;
+  border-top: 1px solid var(--line);
+  padding: clamp(2.5rem, 5vw, 4rem) 0;
+}
+.main-studio .passport-card-eyebrow,
+.main-studio .passport-mini-dl dt {
+  color: var(--text-muted);
+}
+.main-studio .passport-mini-dl dd {
+  color: var(--ink);
+}
+.main-studio .btn-cinematic-primary {
+  background: var(--violet);
+  color: #ffffff;
+  border: 1px solid var(--violet);
+  border-radius: var(--radius-pill);
+  padding: 0.72rem 1.35rem;
+  font-weight: 600;
+}
+.main-studio .btn-cinematic-primary:hover {
+  background: var(--accent-signal-hover);
+}
+.main-studio .btn-cinematic-ghost {
+  background: #ffffff;
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  padding: 0.72rem 1.35rem;
+  font-weight: 600;
+}
+.main-studio .btn-cinematic-ghost:hover {
+  border-color: var(--violet);
+  color: var(--violet);
+}
+.main-studio .judge-fab {
+  background: #17161d;
+  color: #f4f6fa;
+  border-color: #3c3a4a;
+}
+.main-studio .judge-fab:hover {
+  background: #272533;
+  color: #ffffff;
 }
 .auth-modal-dialog {
   max-height: 92dvh;

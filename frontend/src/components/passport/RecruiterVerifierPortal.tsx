@@ -25,6 +25,8 @@ import { SpotlightCard } from '../ui/SpotlightCard';
 
 interface RecruiterVerifierPortalProps {
   readonly isAuthenticated: boolean;
+  readonly isSignedIn?: boolean;
+  readonly onRequireAuth?: (mode: 'register' | 'login', message?: string) => void;
   readonly studentId: string;
   readonly studentName: string;
   readonly studentRole: string;
@@ -52,6 +54,8 @@ const LADDER_RUNGS: readonly { readonly days: number; readonly label: string }[]
 
 export function RecruiterVerifierPortal({
   isAuthenticated,
+  isSignedIn = false,
+  onRequireAuth,
   studentId,
   studentName,
   studentRole,
@@ -194,7 +198,11 @@ export function RecruiterVerifierPortal({
 
   const handleMintButtonClick = async (): Promise<void> => {
     if (!isAuthenticated) {
-      setVerifyError('Sign in or create a free student account above to issue a verified passport.');
+      const prompt = 'Create a free student account or sign in to issue a verified Growth Passport.';
+      setVerifyError(prompt);
+      if (!isSignedIn) {
+        onRequireAuth?.('register', prompt);
+      }
       return;
     }
     setBusyAction('minting');
@@ -212,9 +220,12 @@ export function RecruiterVerifierPortal({
 
   const handleLoadAndVerifyCandidateToken = async (): Promise<void> => {
     if (!isAuthenticated) {
-      setVerifyError(
-        'Sign in above to issue your live credential, or paste any shared candidate token below to verify publicly.',
-      );
+      const prompt =
+        'Sign in to issue your live credential, or paste any shared candidate token below to verify publicly.';
+      setVerifyError(prompt);
+      if (!isSignedIn) {
+        onRequireAuth?.('register', prompt);
+      }
       return;
     }
     setBusyAction('verifying');
@@ -460,12 +471,14 @@ export function RecruiterVerifierPortal({
                 type="button"
                 className="btn btn-secondary"
                 data-testid="pause-on-loss-button"
-                disabled={!isAuthenticated}
+                disabled={isSignedIn && !isAuthenticated}
                 onClick={() => {
                   onPauseOnLoss();
-                  setStreakNote(
-                    `Pause-on-Loss active: your ${String(streakCount)}-day rung stays protected with zero reset penalty.`,
-                  );
+                  if (isAuthenticated) {
+                    setStreakNote(
+                      `Pause-on-Loss active: your ${String(streakCount)}-day rung stays protected with zero reset penalty.`,
+                    );
+                  }
                 }}
               >
                 Pause on Loss (Hold Rung)

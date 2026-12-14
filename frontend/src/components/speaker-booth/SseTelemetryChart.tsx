@@ -70,49 +70,49 @@ export function SseTelemetryChart({ events, reducedMotion }: SseTelemetryChartPr
           <AreaChart data={[...data]} margin={{ top: 8, right: 24, left: -16, bottom: 0 }}>
             <defs>
               <linearGradient id="wpmAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.34} />
-                <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.02} />
+                <stop offset="5%" stopColor="#6033de" stopOpacity={0.26} />
+                <stop offset="95%" stopColor="#6033de" stopOpacity={0.02} />
               </linearGradient>
               <linearGradient id="clarityAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#34d399" stopOpacity={0.34} />
-                <stop offset="95%" stopColor="#34d399" stopOpacity={0.02} />
+                <stop offset="5%" stopColor="#0b6e4f" stopOpacity={0.26} />
+                <stop offset="95%" stopColor="#0b6e4f" stopOpacity={0.02} />
               </linearGradient>
             </defs>
-            <CartesianGrid stroke="#252f40" strokeDasharray="3 3" vertical={false} />
+            <CartesianGrid stroke="#dfdee4" strokeDasharray="3 3" vertical={false} />
             <XAxis
               dataKey="stage"
-              stroke="#93a2b8"
-              tick={{ fill: '#93a2b8', fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
+              stroke="#585666"
+              tick={{ fill: '#585666', fontSize: 11, fontFamily: 'Inter, sans-serif' }}
               tickLine={false}
               axisLine={false}
               padding={{ left: 10, right: 14 }}
             />
             <YAxis
-              stroke="#93a2b8"
-              tick={{ fill: '#93a2b8', fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
+              stroke="#585666"
+              tick={{ fill: '#585666', fontSize: 11, fontFamily: 'Inter, sans-serif' }}
               tickLine={false}
               axisLine={false}
               domain={[0, 200]}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#090a0f',
-                border: '1px solid #3c4b66',
+                backgroundColor: '#ffffff',
+                border: '1px solid #c5c2d4',
                 borderRadius: '8px',
-                fontFamily: 'JetBrains Mono, monospace',
+                fontFamily: 'Inter, sans-serif',
                 fontSize: '12px',
-                color: '#f4f6fa',
+                color: '#17161d',
               }}
-              labelStyle={{ color: '#b7c3d6', marginBottom: '4px' }}
+              labelStyle={{ color: '#484654', marginBottom: '4px', fontWeight: 600 }}
             />
             <Area
               type="monotone"
               dataKey="wpm"
               name="WPM"
-              stroke="#f59e0b"
+              stroke="#6033de"
               strokeWidth={2}
-              dot={{ r: data.length === 1 ? 5 : 3, fill: '#f59e0b', strokeWidth: 0 }}
-              activeDot={{ r: 5, fill: '#fbbf24' }}
+              dot={{ r: data.length === 1 ? 5 : 3, fill: '#6033de', strokeWidth: 0 }}
+              activeDot={{ r: 5, fill: '#4e24c6' }}
               fill="url(#wpmAreaGrad)"
               isAnimationActive={!reducedMotion}
               animationDuration={260}
@@ -121,10 +121,10 @@ export function SseTelemetryChart({ events, reducedMotion }: SseTelemetryChartPr
               type="monotone"
               dataKey="clarity"
               name="Clarity %"
-              stroke="#34d399"
+              stroke="#0b6e4f"
               strokeWidth={2}
-              dot={{ r: data.length === 1 ? 5 : 3, fill: '#34d399', strokeWidth: 0 }}
-              activeDot={{ r: 5, fill: '#6ee7b7' }}
+              dot={{ r: data.length === 1 ? 5 : 3, fill: '#0b6e4f', strokeWidth: 0 }}
+              activeDot={{ r: 5, fill: '#08543c' }}
               fill="url(#clarityAreaGrad)"
               isAnimationActive={!reducedMotion}
               animationDuration={260}

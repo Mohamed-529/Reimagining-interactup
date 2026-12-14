@@ -77,11 +77,29 @@ test.describe('InteractUp Nexus 3D — Authenticated Orbital Circles & Live SSE 
       consoleErrors.push(error.message);
     });
 
-    await page.goto('/studio');
+    await page.goto('/studio#speaker-booth-section');
+
+    // Every signed-out Speaker Booth action button opens AuthModal cleanly (no dead clicks)
+    for (const triggerTestId of [
+      'simulated-pitch-button',
+      'start-live-mic-button',
+      'upload-audio-button',
+    ] as const) {
+      await page.getByTestId(triggerTestId).click();
+      await expect(page.getByTestId('auth-modal')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('auth-modal')).toBeHidden();
+    }
+
     await registerStudentAccount(page, {
       displayName: 'Ananya Kapoor',
       emailPrefix: 'booth',
     });
+
+    // Next Scenario button cycles prompts cleanly
+    const initialBanner = await page.getByTestId('booth-topic-banner').innerText();
+    await page.getByTestId('shuffle-topic-button').click();
+    await expect(page.getByTestId('booth-topic-banner')).not.toHaveText(initialBanner);
 
     // Verify 3 realistic speaking scenarios and select Impromptu Debate Rebuttal (contains fillers)
     await expect(page.getByTestId('scenario-btn-startup-pitch')).toContainText('60s Startup Pitch');

@@ -81,14 +81,15 @@ function AccessibleOrbital2DMap({
         role="img"
         aria-label="Interactive 2D orbital topology of InteractUp's 5 learning circles"
       >
-        <ellipse cx="190" cy="142" rx="132" ry="86" stroke="#3C4B66" strokeDasharray="4 4" />
-        <circle cx="190" cy="142" r="26" fill="#171D28" stroke="#F59E0B" strokeWidth="2.5" />
+        <ellipse cx="190" cy="142" rx="132" ry="86" stroke="#B7B2CC" strokeDasharray="4 4" />
+        <circle cx="190" cy="142" r="26" fill="#FFFFFF" stroke="#6033DE" strokeWidth="2.5" />
         <text
           x="190"
           y="146"
           textAnchor="middle"
-          fill="#F4F6FA"
-          fontFamily="JetBrains Mono, monospace"
+          fill="#17161D"
+          fontFamily="Inter, sans-serif"
+          fontWeight="700"
           fontSize="10"
         >
           NEXUS
@@ -110,24 +111,25 @@ function AccessibleOrbital2DMap({
                 x2={spec.svgX}
                 y2={spec.svgY}
                 stroke={spec.accentHex}
-                strokeWidth={isSelected ? 2.2 : 1}
-                strokeOpacity={isSelected ? 0.95 : 0.45}
+                strokeWidth={isSelected ? 2.4 : 1.4}
+                strokeOpacity={isSelected ? 0.95 : 0.6}
               />
               <circle
                 cx={spec.svgX}
                 cy={spec.svgY}
                 r={isSelected ? 18 : 13}
-                fill="#090A0F"
+                fill="#FFFFFF"
                 stroke={spec.accentHex}
-                strokeWidth={isSelected ? 3 : 2}
+                strokeWidth={isSelected ? 3.2 : 2.2}
               />
               <text
                 x={spec.svgX}
                 y={spec.svgY + 30}
                 textAnchor="middle"
-                fill="#F4F6FA"
-                fontFamily="JetBrains Mono, monospace"
-                fontSize="9"
+                fill="#17161D"
+                fontFamily="Inter, sans-serif"
+                fontWeight="600"
+                fontSize="9.5"
               >
                 {spec.shortName}
               </text>
