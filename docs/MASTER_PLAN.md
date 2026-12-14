@@ -167,3 +167,7 @@ See [architecture](OPERATIONS.md), [design](DESIGN.md), [release review](RELEASE
 ## Lifecycle expansion follow-through
 
 The six-phase implementation and its release constraints are tracked in [progress](PROGRESS.md#lifecycle-expansion--13-december-2026). Review [authority, delivery and recovery](LIFECYCLE.md) before enabling real organisations.
+
+### 14 December 2026 · Audience-specific design pass
+
+The owner requested distinct interactions across the shared public and role-specific routes. Retain the original lifecycle and role boundaries. [Design decisions](DESIGN.md), [source review](SOURCES.md) and [viewport comparisons](evidence/direction/README.md) document this pass. Public readers can inspect the distribution of published opportunities. Decisions, attendance and completion remain scoped to authorised participants and operators. No public participant aggregate or new tracking service was added.

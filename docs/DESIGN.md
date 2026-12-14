@@ -37,3 +37,24 @@ Headings precede controls. Use native links for history and forms with explicit 
 ## Verification contract
 
 Check three viewport widths, keyboard, reduced motion, missing WebGL, real linked routes, both enquiry types, authorised status transitions, duplicate and failure paths, real database restart, private-data isolation, existing security and studio tests, bundle and Lighthouse. Production launch requires editorial, privacy, domain and infrastructure review.
+
+## 14 December · One brand, different experiences
+
+Design hypothesis: visitors need a visual way to pick a path, participants need their next action, and operators need to find a record quickly. Keep warm paper, violet, Inter, italic Instrument Serif and the orbit mark. The following reading order doubles as the interaction map. Narrow screens stack in this order.
+
+| Surface | Composition and interaction |
+|---|---|
+| Home | Portrait and kinetic headline → audience switch → scroll-linked handoff between student, campus and industry |
+| Explore | Search and goal index → animated results → inline eligibility preview |
+| Detail | Programme title → selectable journey milestones → deadline and live response length → receipt |
+| Network | Connected atlas → focus node in either projection → contextual initiative links |
+| Partners | Clay workshop → organisation choice → illustrated guidance and three-step brief |
+| Community | Catalogue count → audience breakdown and linked bars → fieldwork notes. Keep participant outcomes private. |
+| Studio | Practice navigation → real microphone spectrum and time ruler → evidence review |
+| Passport | Tilted membership document → evidence and scoped presentation → verification or revoke |
+| Student | Application journal → decision and next action → session milestones |
+| Partner | Stage index → decisions and attendance register → dated outcomes |
+| Admin | Queue totals → narrow to actionable work → inspect and update |
+| Verify | Presentation → server verdict → issuer and claims disclosure |
+
+Acceptance requires preserving server authority, deep links, keyboard access and native scrolling. No additional user data is collected. Use reduced-motion static states, readable lists for graphs and the existing flat map fallback. Empty, failed or revoked records never advance a milestone.

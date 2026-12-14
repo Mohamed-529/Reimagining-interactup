@@ -58,3 +58,11 @@ Studio theme, sticky story and button follow-up · 14 December 2026. Unified `/s
 Speaker Booth now discards pending audio work when the scenario changes. Growth Passport shows pause protection only after the server confirms the change. On stacked screens, selecting a story chapter moves focus to its preview and scrolling preserves that choice.
 
 Four Chromium regression tests cover a rejected pause followed by retry and reload, delayed audio metadata, and chapter selection at 375 and 768 px. The original implementation failed all four cases. The standalone SonarJS scan went from 143 findings to zero across 57 TypeScript source files. The frontend lint command now runs the recommended SonarJS rules in CI.
+
+### Audience-specific redesign · 14 December 2026
+
+Implementation `51adf56` adds a switchable editorial cover, catalogue previews and milestones, modelled workshop, network camera focus, data feature, attendance register filters, student journal, queue controls, microphone time ruler and server-derived sharing. [Open the visual review](evidence/direction/README.md) for comparisons, videos, checks and performance measurements. The [reference inventory](SOURCES.md) records the scope of the external audit.
+
+The first pass exposed contrast loss during motion, repeated eligibility content and a mobile intake field below the first screen. After correction all eight focused checks and the complete browser suite passed. Prior to local release, TypeScript in both projects, ESLint including SonarJS, Vite build, Ruff lint and formatting, 101 MongoDB-backed Pytests and 38 Chromium tests including Axe passed without retries. No backend schema or permission changes. Rollback can revert the application commit without migrating data.
+
+Performance follow-up `abe86a6` removed the dependency on the shared Motion bundle from Explore. All 38 browser tests passed again without retries. Mobile Lighthouse performance measured 100 for home, 97 for Explore and 98 for Partners. See the review for transfer costs, baseline metrics and limitations. Revert the performance follow-up before reverting the design commit if rolling back both.
