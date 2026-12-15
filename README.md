@@ -1,12 +1,74 @@
-# InteractUp · The Living Network
+# InteractUp NEXUS — The Living Network
 
-A visitor can find a programme by goal without signing in. A student can submit an expression of interest or apply to a dated opening and track the decision. A college or company can propose a collaboration. Operators can publish opportunities and review both queues in the browser. Speaking Studio and Growth Passport remain available as member tools.
+> **Where potential meets opportunity.**
+
+A reimagined student-growth platform connecting discovery, institutional collaboration, programme delivery and verifiable achievement in one experience.
+
+[**Explore the live website**](https://reimagining-interactup.vercel.app/) · [**Watch the final walkthrough**](https://drive.google.com/file/d/17b52ew-o1fVnqAlICFrpnPFS4DBiIIMh/view?usp=sharing) · [API health](https://interactup-nexus-api.onrender.com/api/v1/health) · [Visual evidence](docs/evidence/final-submission/README.md)
+
+![Final redesigned homepage](docs/evidence/final-submission/photos/home1440.webp)
+
+## Why NEXUS?
+
+Finding an opportunity is only the beginning. Students need a clear next step, institutions need coordinated delivery, and achievements need trustworthy evidence. NEXUS connects these activities rather than treating them as disconnected pages.
+
+| Persona | Experience |
+| --- | --- |
+| Visitor | Explore opportunities and verify shared credentials without signing in |
+| Student | Apply, track decisions, attend programmes and build a Growth Passport |
+| College | Propose programmes, coordinate delivery and inspect scoped outcomes |
+| Company | Sponsor or propose industry experiences and manage delivery |
+| Administrator | Review proposals, publish programmes, decide applications and monitor outcomes |
+
+College and company use organisation-scoped partner accounts; the visitor remains anonymous.
+
+## From discovery to verified growth
+
+```mermaid
+flowchart LR
+  A[Partner proposal] --> B[Review and approval]
+  B --> C[Published programme]
+  C --> D[Student application]
+  D --> E[Acceptance]
+  E --> F[Attendance and completion]
+  F --> G[Feedback and outcomes]
+  F --> H[Programme completion verification]
+```
+
+- **Living ecosystem:** goal-based discovery with accessible 2D and optional interactive 3D views.
+- **Speaking Studio:** guided communication practice; verified audio evidence requires independent server transcription.
+- **Growth Passport:** signed selective-disclosure credentials with public verification and revocation.
+- **Institutional workspace:** organisation-scoped permissions, programme lifecycle and outcome analytics.
+
+## Visual transformation
+
+| Official public homepage — before | NEXUS — after |
+| --- | --- |
+| ![Official homepage](docs/evidence/final-submission/photos/official-0.webp) | ![Redesigned homepage](docs/evidence/final-submission/photos/home1440.webp) |
+
+Official public captures dated 14 December 2026; private official functionality was outside the comparison. See the [complete comparison and persona evidence](docs/evidence/final-submission/README.md).
+
+| Interactive ecosystem | Student journey |
+| --- | --- |
+| ![3D ecosystem](docs/evidence/final-submission/photos/current-ecosystem-3d.webp) | ![Student workspace](docs/evidence/final-submission/photos/student1440.webp) |
+| **College delivery** | **Credential verification** |
+| ![Attendance register](docs/evidence/final-submission/photos/college-register.webp) | ![Verified credential](docs/evidence/final-submission/photos/current-verify-verified.webp) |
+
+## Engineering and impact
+
+React, TypeScript, Vite, Three.js, FastAPI, Python and MongoDB; Vercel frontend and Render API. Role-based access, organisation boundaries, atomic lifecycle transitions and credential verification support the trust model.
+
+[Responsive captures and performance evidence](docs/evidence/direction/README.md) · [Lifecycle contract](docs/LIFECYCLE.md) · [Operations](docs/OPERATIONS.md)
+
+Measure programme impact using actual recorded outcomes, not invented adoption figures. Example: attendance rate = attended accepted participants / accepted participants × 100, when the denominator is nonzero. This is an illustrative KPI definition, not a reported production result.
+
+**Business opportunity:** institutional subscriptions, industry-sponsored programmes and organisation-level analytics are proposed models. Validate demand through a consented campus pilot measuring application conversion, attendance and feedback before expanding. No existing revenue or adoption is claimed.
+
+## Developer resources
 
 [Partner workspace, onboarding and lifecycle API](docs/LIFECYCLE.md)
 
 [Visual tour](docs/RELEASE.md) · [Design](docs/DESIGN.md) · [Architecture and operations](docs/OPERATIONS.md) · [Demo script](docs/DEMO.md) · [Progress](docs/PROGRESS.md) · [Sources and permissions](docs/SOURCES.md)
-
-![Redesigned InteractUp desktop homepage](docs/evidence/home-1440.webp)
 
 ## Run locally
 
