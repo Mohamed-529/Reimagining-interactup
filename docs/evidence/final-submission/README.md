@@ -99,3 +99,8 @@ The official references above remain the BEFORE evidence. These AFTER captures c
 |---|---|
 | Interactive 3D ecosystem | ![Live 3D ecosystem](photos/current-ecosystem-3d.webp) |
 | Speaking Studio at 375 px | ![Speaking Studio on mobile](photos/current-studio-mobile.webp) |
+| Growth Passport shows a readable singular streak | ![One-day streak and Pause on Loss](photos/current-streak.webp) |
+| Shared credential verified | ![Verified Authentic with selected claims](photos/current-verify-verified.webp) |
+| Revoked credential shows the final verdict without Retry | ![Credential revoked](photos/current-verify-revoked.webp) |
+
+The shared presentation text is masked in the two verification photos. Both verdicts came from the same isolated demo flow.
