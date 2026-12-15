@@ -1,0 +1,368 @@
+1
+00:00:00,270 --> 00:00:02,150
+Hi everyone, I am Mohamed Yusuff.
+
+2
+00:00:03,190 --> 00:00:06,750
+Talent is everywhere but finding the right
+opportunity is not always easy.
+
+3
+00:00:07,230 --> 00:00:12,549
+Meet our reimagined InteractUp, a
+connected platform where students,
+colleges and
+
+4
+00:00:12,550 --> 00:00:16,529
+companies discover opportunities,
+collaborate and turn participation into
+
+5
+00:00:16,530 --> 00:00:17,330
+meaningful growth.
+
+6
+00:00:18,150 --> 00:00:21,789
+Students can explore opportunities based
+on their interests, goals and preferred
+
+7
+00:00:21,790 --> 00:00:26,170
+audience, making it easier to discover
+programs that match their ambience.
+
+8
+00:00:26,890 --> 00:00:27,650
+Ambitions.
+
+9
+00:00:28,090 --> 00:00:33,149
+Our interactive ecosystem connects
+different growth pathways through an
+immersive
+
+10
+00:00:33,150 --> 00:00:38,370
+3D experience with an accessible 2D
+alternative for easier navigation.
+
+11
+00:00:39,410 --> 00:00:42,469
+The community experience makes opportunity
+easier to understand while
+
+12
+00:00:42,470 --> 00:00:47,429
+collaboration studio helps organization
+transform their objectives into structured
+
+13
+00:00:47,430 --> 00:00:48,550
+partnership proposals.
+
+14
+00:00:49,130 --> 00:00:51,030
+But InteractUp goes beyond a public
+website.
+
+15
+00:00:51,470 --> 00:00:55,430
+Here we have five different personas
+operating simultaneously.
+
+16
+00:00:56,150 --> 00:00:59,850
+A student, a college, a company, a visitor
+and an administrator.
+
+17
+00:01:00,770 --> 00:01:05,350
+As each authorized user signs in, the
+platform adapts to their responsibilities.
+
+18
+00:01:06,390 --> 00:01:08,970
+Students receive personalized growth and
+application tools.
+
+19
+00:01:09,450 --> 00:01:12,790
+Colleges and companies access dedicated
+partner workspaces.
+
+20
+00:01:13,970 --> 00:01:17,029
+Administration manage the platform while
+visitors continue exploring without an
+
+21
+00:01:17,030 --> 00:01:17,680
+account.
+
+22
+00:01:17,810 --> 00:01:21,209
+The administrator grants verified
+organization access to their respective
+
+23
+00:01:21,210 --> 00:01:21,930
+workspaces.
+
+24
+00:01:22,410 --> 00:01:26,789
+Our company partners then submit a
+collaboration proposal for an industry
+focused
+
+25
+00:01:26,790 --> 00:01:27,810
+prototype programme.
+
+26
+00:01:28,490 --> 00:01:32,749
+The administrator reviews and endorses the
+proposal and the company confirms its
+
+27
+00:01:32,750 --> 00:01:33,400
+approval.
+
+28
+00:01:33,530 --> 00:01:37,770
+This will create a transparent
+collaboration process with shared
+responsibilities.
+
+29
+00:01:39,630 --> 00:01:43,370
+Similarly, a college submits a proposal
+for a campus research seminar.
+
+30
+00:01:43,670 --> 00:01:49,069
+Both the administrator can track its
+progress and review requirements
+
+31
+00:01:49,070 --> 00:01:52,790
+and confirm approval before the program is
+launched.
+
+32
+00:01:54,630 --> 00:01:58,050
+Yes, it's happening in our website.
+
+33
+00:01:59,110 --> 00:02:02,010
+Once it is approved, the administrator
+publishes the programme.
+
+34
+00:02:02,730 --> 00:02:07,729
+Our student Mira discovers the seminar,
+reviews details and submits an
+
+35
+00:02:07,730 --> 00:02:08,380
+application.
+
+36
+00:02:08,670 --> 00:02:11,210
+She immediately receives an application
+reference.
+
+37
+00:02:15,190 --> 00:02:20,369
+These are all under this student and the
+administrator reviews and
+
+38
+00:02:20,370 --> 00:02:21,670
+accepts Mira's application.
+
+39
+00:02:22,050 --> 00:02:26,729
+Through my journey, she can track her
+decision and access the program through
+her
+
+40
+00:02:26,730 --> 00:02:27,450
+personal workspace.
+
+41
+00:02:28,790 --> 00:02:33,509
+When the session begins, the college
+manage attendance using a time-limited
+check
+
+42
+00:02:33,510 --> 00:02:34,160
+-in mechanism.
+
+43
+00:02:34,510 --> 00:02:38,790
+After participation is confirmed, the
+organization approves completion.
+
+44
+00:02:39,370 --> 00:02:43,909
+Mira receives her programme record and can
+submit feedback, helping the college
+
+45
+00:02:43,910 --> 00:02:45,430
+understand its outcomes.
+
+46
+00:02:46,730 --> 00:02:49,830
+The same connected life cycle supports
+industry collaboration.
+
+47
+00:02:50,650 --> 00:02:55,649
+Students apply for the industry prototype
+lab, administrators and the company
+
+48
+00:02:55,650 --> 00:02:56,590
+delivers the programme.
+
+49
+00:02:57,090 --> 00:03:01,430
+Attendance completion and feedback are
+recorded across the respective spaces.
+
+50
+00:03:02,490 --> 00:03:07,709
+This transforms collaboration from a
+simple inquiry into a
+
+51
+00:03:07,710 --> 00:03:10,250
+complete trackable program experience.
+
+52
+00:03:12,030 --> 00:03:15,730
+Beyond programs InteractUp supports
+continuous personal development.
+
+53
+00:03:16,230 --> 00:03:21,469
+Mira joins Startup Launchpad and prepares
+an entrepreneurial pitch using our
+
+54
+00:03:21,470 --> 00:03:23,150
+interactive Speaking Studio.
+
+55
+00:03:23,770 --> 00:03:28,609
+The studio visualizes microphone activity
+and provides a timed practice
+
+56
+00:03:28,610 --> 00:03:29,260
+environment.
+
+57
+00:03:29,870 --> 00:03:35,249
+Here we demonstrate simulated microphone
+input and guided practice because
+
+58
+00:03:35,250 --> 00:03:37,770
+external speech transcription is
+unavailable.
+
+59
+00:03:39,390 --> 00:03:44,469
+Students can review speaking metrics,
+clarity, pacing and coaching feedback to
+
+60
+00:03:44,470 --> 00:03:45,930
+improve their communication skills.
+
+61
+00:03:47,390 --> 00:03:51,390
+Practice history helps students track
+their development over time.
+
+62
+00:03:52,010 --> 00:03:56,709
+Verified achievements recognize eligible
+milestones while Pause on Loss
+
+63
+00:03:56,710 --> 00:04:00,910
+helps protect their recorded streak when
+they need a break.
+
+64
+00:04:01,790 --> 00:04:05,729
+Students can build a Growth Passport
+without exposing their private practice
+
+65
+00:04:05,730 --> 00:04:06,380
+details.
+
+66
+00:04:07,790 --> 00:04:10,190
+Mira chooses which achievement to share.
+
+67
+00:04:10,770 --> 00:04:13,570
+A visitor can independently verify the
+shared credentials.
+
+68
+00:04:14,150 --> 00:04:18,909
+If Mira revokes access, the verifier
+immediately reflects the change, giving
+
+69
+00:04:18,910 --> 00:04:21,870
+students greater control over their
+information.
+
+70
+00:04:23,230 --> 00:04:27,829
+Administrators can review program
+progress, participation, completion and
+feedback
+
+71
+00:04:27,830 --> 00:04:32,809
+through consolidated network outcomes,
+turning platform activity into actionable
+
+72
+00:04:32,810 --> 00:04:33,169
+insights.
+
+73
+00:04:33,170 --> 00:04:38,529
+The experience also adapts to mobile
+screens, making opportunity discovery
+
+74
+00:04:38,530 --> 00:04:42,050
+and personal growth tools accessible
+beyond the desktop.
+
+75
+00:04:43,670 --> 00:04:49,049
+Here is the five personas, one connected
+system, InteractUp, where potential meets
+
+76
+00:04:49,050 --> 00:04:49,700
+opportunity.
+
+77
+00:04:51,250 --> 00:04:52,210
+Thank you for the opportunity.
+
