@@ -90,3 +90,12 @@ The visitor remains signed out. College and company use the same partner role wi
 | Revocation confirmed · New capability | ![Revocation confirmed](photos/visitor-revoked.webp) |
 
 The [lifecycle photo gallery](../submission/gallery.md) contains additional confirmed proposal, publication, application receipt, attendance and completion screenshots.
+
+## Updated app captures · 15 December 2026
+
+The official references above remain the BEFORE evidence. These AFTER captures come from the build used for the final submission.
+
+| Redesigned experience | Updated capture |
+|---|---|
+| Interactive 3D ecosystem | ![Live 3D ecosystem](photos/current-ecosystem-3d.webp) |
+| Speaking Studio at 375 px | ![Speaking Studio on mobile](photos/current-studio-mobile.webp) |
