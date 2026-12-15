@@ -1,5 +1,7 @@
 # InteractUp live product demonstration
 
+The current submission is the [final five-minute cut](final-video.md). This page archives the earlier live demo.
+
 [Download the verified MP4](https://raw.githubusercontent.com/Mohamed-529/Reimagining-interactup/b81c53c2d5ed79a6c7705829214a805292b2541b/submission/InteractUp-Live-Product-Demo.mp4)
 
 3:14 · 1920 × 1080 · 30 fps · H.264 · Silent
